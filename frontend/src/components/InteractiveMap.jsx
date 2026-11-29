@@ -325,6 +325,7 @@ export default function InteractiveMap({ lang, assetUrl, viewMode = 'desktop', o
   };
 
   const fullMaps = [
+    { key: 'overview3d', labelTh: 'แผนที่ภาพรวม 3D', labelEn: '3D Overview Map', src: '/map-3d-overview.jpg' },
     { key: 'shops', labelTh: 'ผังร้านค้า (2569)', labelEn: 'All Shops (2026)', src: '/maps/zone-shops-2026.jpg' },
     { key: 'exhibition', labelTh: 'ผังนิทรรศการ (14 จุด)', labelEn: 'Exhibition (14 Points)', src: '/maps/zone-exhibition-2026.jpg' },
     { key: 'student', labelTh: 'ผังโซนร้านค้านิสิต', labelEn: 'Student Shops', src: '/maps/zone-student-shops-2026.jpg' },
@@ -391,15 +392,6 @@ export default function InteractiveMap({ lang, assetUrl, viewMode = 'desktop', o
                 <span>{lang === 'TH' ? 'ดูผังงานฉบับเต็ม' : 'Full Zone Maps'}</span>
               </button>
             </div>
-          )}
-          {onBackHome && (
-            <button
-              onClick={onBackHome}
-              className="text-xs md:text-sm text-[#154c2e] font-semibold bg-emerald-50 px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition cursor-pointer border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-            >
-              <span>←</span>
-              <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
-            </button>
           )}
         </div>
       </div>

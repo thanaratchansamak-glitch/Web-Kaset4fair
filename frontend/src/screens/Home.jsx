@@ -152,9 +152,11 @@ export default function Home() {
   ];
   const [selectedDateIdxLeft, setSelectedDateIdxLeft] = useState(1);
   const [selectedDateIdxRight, setSelectedDateIdxRight] = useState(1);
+  const [detailFromTab, setDetailFromTab] = useState('home');
 
   // ฟังก์ชันเปิดหน้ารายละเอียดแบบเต็มหน้า
   const openDetailPage = (item) => {
+    setDetailFromTab(activeTab === 'detail' ? 'home' : activeTab);
     setSelectedItem(item);
     setActiveTab('detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -278,6 +280,12 @@ export default function Home() {
                 {lang === 'TH' ? 'กิจกรรม/ประกวด' : 'Activities'}
               </button>
               <button
+                onClick={() => openDetailPage(OPEN_HOUSE_EVENT)}
+                className={`pc-nav-item ${activeTab === 'detail' && selectedItem?.id === 12 ? 'active' : ''}`}
+              >
+                {lang === 'TH' ? 'OPEN HOUSE' : 'Open House'}
+              </button>
+              <button
                 onClick={() => openDetailPage(EXHIBITION_DETAIL_EVENT)}
                 className={`pc-nav-item ${activeTab === 'detail' && selectedItem?.id === 14 ? 'active' : ''}`}
               >
@@ -303,6 +311,18 @@ export default function Home() {
                 className={`pc-nav-item ${activeTab === 'shop' ? 'active' : ''}`}
               >
                 {lang === 'TH' ? 'ร้านค้า' : 'Shop'}
+              </button>
+              <button
+                onClick={() => { setActiveTab('history'); setSelectedItem(null); }}
+                className={`pc-nav-item ${activeTab === 'history' ? 'active' : ''}`}
+              >
+                {lang === 'TH' ? 'ประวัติงาน' : 'History'}
+              </button>
+              <button
+                onClick={() => { setActiveTab('more'); setSelectedItem(null); }}
+                className={`pc-nav-item ${activeTab === 'more' ? 'active' : ''}`}
+              >
+                {lang === 'TH' ? 'เพิ่มเติม' : 'More'}
               </button>
             </nav>
           )}
@@ -513,6 +533,27 @@ export default function Home() {
 
                 <button
                   onClick={() => {
+                    openDetailPage(OPEN_HOUSE_EVENT);
+                    setMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'detail' && selectedItem?.id === 12
+                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
+                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
+                    }`}
+                >
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'detail' && selectedItem?.id === 12 ? 'bg-[#154c2e] text-[#facc15]' : 'bg-emerald-100/70 text-[#154c2e]'}`}>
+                    <GraduationCap size={18} />
+                  </div>
+                  <div className="text-left">
+                    <div className="font-bold">OPEN HOUSE 2026</div>
+                    <div className="text-[10px] text-gray-400 font-normal">
+                      {lang === 'TH' ? 'เปิดบ้าน 4 คณะ & ลงทะเบียน' : 'Open House & Registration'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
                     openDetailPage(EXHIBITION_DETAIL_EVENT);
                     setMenuOpen(false);
                   }}
@@ -568,6 +609,24 @@ export default function Home() {
                     <div className="font-bold">{lang === 'TH' ? 'ร้านค้า' : 'Shop'}</div>
                     <div className="text-[10px] text-gray-400 font-normal">
                       {lang === 'TH' ? 'โซนร้านค้าและอาหาร' : 'Shops & Food Zones'}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => { setActiveTab('history'); setSelectedItem(null); setMenuOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'history'
+                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
+                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
+                    }`}
+                >
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'history' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-amber-100/70 text-amber-800'}`}>
+                    <BookOpen size={18} />
+                  </div>
+                  <div className="text-left">
+                    <div className="font-bold">{lang === 'TH' ? 'ประวัติงาน' : 'History'}</div>
+                    <div className="text-[10px] text-gray-400 font-normal">
+                      {lang === 'TH' ? 'ประวัติการจัดงานเกษตรแฟร์ นนทรีอีสาน' : 'History of Kaset Fair Nonsee Isan'}
                     </div>
                   </div>
                 </button>
@@ -811,15 +870,33 @@ export default function Home() {
               </section>
             </div>
 
-            {/* ปุ่ม แผนที่การจัดงาน: อยู่ใต้แบนเนอร์ ไม่บังแบนเนอร์ศิลปิน */}
-            <div className={`w-full flex items-center justify-center my-3 sm:my-4 ${viewMode === 'desktop' ? 'md:my-5' : 'my-3'} px-4`}>
+            {/* ปุ่มนำทางหลักใต้แบนเนอร์: แผนที่การจัดงาน & OPEN HOUSE 2026 & ประวัติงาน */}
+            <div className={`w-full flex items-center justify-center gap-2 sm:gap-3 my-3 sm:my-4 ${viewMode === 'desktop' ? 'md:my-5' : 'my-3'} px-4 flex-wrap`}>
               <button
                 onClick={() => setActiveTab('map')}
-                className={`btn-banner-yellow whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-8 md:py-3' : 'px-4 py-2.5'
+                className={`btn-banner-yellow whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-6 md:py-3' : 'px-3.5 py-2.5'
                   } shrink-0 cursor-pointer shadow-md hover:scale-105 transition-transform duration-200`}
               >
                 <MapPin size={16} className="shrink-0" />
                 <span>{lang === 'TH' ? 'แผนที่การจัดงาน' : 'Event Map'}</span>
+                <ChevronRight size={16} className="shrink-0" />
+              </button>
+
+              <button
+                onClick={() => openDetailPage(OPEN_HOUSE_EVENT)}
+                className={`whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-6 md:py-3' : 'px-3.5 py-2.5'} shrink-0 cursor-pointer shadow-md hover:scale-105 transition-all duration-200 bg-[#154c2e] hover:bg-[#0f3821] text-[#facc15] font-bold rounded-xl border border-emerald-700/80 inline-flex items-center gap-1.5`}
+              >
+                <GraduationCap size={16} className="shrink-0 text-[#facc15]" />
+                <span>OPEN HOUSE 2026</span>
+                <ChevronRight size={16} className="shrink-0" />
+              </button>
+
+              <button
+                onClick={() => setActiveTab('history')}
+                className={`whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-6 md:py-3' : 'px-3.5 py-2.5'} shrink-0 cursor-pointer shadow-md hover:scale-105 transition-all duration-200 bg-white hover:bg-emerald-50 text-[#154c2e] font-bold rounded-xl border border-emerald-200 inline-flex items-center gap-1.5`}
+              >
+                <BookOpen size={16} className="shrink-0 text-[#154c2e]" />
+                <span>{lang === 'TH' ? 'ประวัติงาน' : 'History'}</span>
                 <ChevronRight size={16} className="shrink-0" />
               </button>
             </div>
@@ -857,15 +934,6 @@ export default function Home() {
                         ? `รวมนิทรรศการ กิจกรรม และการประกวดทั้งหมด ${cardsData.length} รายการ · แตะเพื่อดูรายละเอียด`
                         : `${cardsData.length} exhibitions, contests & events · Tap for full details`}
                     </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => setActiveTab('home')}
-                      className="text-xs md:text-sm text-[#154c2e] font-semibold bg-emerald-50 px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition cursor-pointer border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                    >
-                      <span>←</span>
-                      <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
-                    </button>
                   </div>
                 </div>
 
@@ -907,26 +975,30 @@ export default function Home() {
           ) : activeTab === 'detail' && selectedItem ? (
             /* หน้ารายละเอียดสไตล์บทความข่าวประชาสัมพันธ์ (หัวข้อใหญ่บนสุด -> โปสเตอร์เต็มใบ -> เนื้อหาอ่านง่าย) */
             <div className={`px-3 sm:px-4 py-4 md:py-8 ${viewMode === 'desktop' ? 'max-w-3xl' : 'max-w-md'} mx-auto space-y-4 animate-fade-in`}>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  onClick={() => {
-                    setActiveTab('activities');
-                    setSelectedItem(null);
-                  }}
-                  className="text-xs md:text-sm text-[#154c2e] font-semibold bg-white/95 px-3.5 py-1.5 rounded-full hover:bg-emerald-50 transition cursor-pointer border border-emerald-200 shrink-0 whitespace-nowrap inline-flex items-center gap-1 shadow-2xs"
-                >
-                  <span>←</span>
-                  <span>{lang === 'TH' ? 'กิจกรรมทั้งหมด' : 'All Activities'}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveTab('home');
-                    setSelectedItem(null);
-                  }}
-                  className="text-xs md:text-sm text-[#154c2e] font-semibold bg-emerald-50 px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition cursor-pointer border border-emerald-200 shrink-0 whitespace-nowrap inline-flex items-center gap-1"
-                >
-                  <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
-                </button>
+              <div className="flex items-center justify-start gap-2">
+                {detailFromTab === 'activities' ? (
+                  <button
+                    onClick={() => {
+                      setActiveTab('activities');
+                      setSelectedItem(null);
+                    }}
+                    className="text-xs md:text-sm text-[#154c2e] font-semibold bg-white/95 px-3.5 py-1.5 rounded-full hover:bg-emerald-50 transition cursor-pointer border border-emerald-200 shrink-0 whitespace-nowrap inline-flex items-center gap-1 shadow-2xs"
+                  >
+                    <span>←</span>
+                    <span>{lang === 'TH' ? 'ย้อนกลับ' : 'Back'}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setActiveTab('home');
+                      setSelectedItem(null);
+                    }}
+                    className="text-xs md:text-sm text-[#154c2e] font-semibold bg-white/95 px-3.5 py-1.5 rounded-full hover:bg-emerald-50 transition cursor-pointer border border-emerald-200 shrink-0 whitespace-nowrap inline-flex items-center gap-1 shadow-2xs"
+                  >
+                    <span>←</span>
+                    <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
+                  </button>
+                )}
               </div>
 
               <article className="bg-white/95 backdrop-blur-xs rounded-3xl p-5 sm:p-8 md:p-10 shadow-sm border border-emerald-100/70 space-y-6">
@@ -949,6 +1021,32 @@ export default function Home() {
                   <h2 className="text-lg sm:text-xl font-bold text-emerald-600 leading-snug">
                     {lang === 'TH' ? selectedItem.title_th : selectedItem.title_en}
                   </h2>
+
+                  {/* กล่องปุ่มลงทะเบียนกรณีเป็นงาน Open House หรือมี register_url */}
+                  {selectedItem.register_url && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 border border-emerald-300 shadow-xs flex flex-col gap-3 my-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-[#154c2e] font-bold text-sm sm:text-base">
+                          <span className="text-xl">🎟️</span>
+                          <span className="leading-snug">{lang === 'TH' ? 'ระบบลงทะเบียนเข้าร่วมงาน OPEN HOUSE' : 'OPEN HOUSE Registration System'}</span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-emerald-800 leading-relaxed">
+                          {lang === 'TH'
+                            ? 'ลงทะเบียนแล้วจะได้รับ QR Code เพื่อใช้ Check-in เข้างาน ณ บริเวณเวทีกลาง'
+                            : 'Registered attendees will receive a QR Code for check-in at the Main Stage.'}
+                        </p>
+                      </div>
+                      <a
+                        href={selectedItem.register_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="w-full sm:w-auto self-start inline-flex items-center justify-center gap-2 bg-[#154c2e] hover:bg-[#0e3520] text-[#facc15] font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md hover:shadow-lg hover:scale-[1.02] transition-all duration-200 cursor-pointer"
+                      >
+                        <span>{lang === 'TH' ? 'ลงทะเบียนเข้าร่วมงาน' : 'Register Now'}</span>
+                        <span>→</span>
+                      </a>
+                    </div>
+                  )}
 
                   <div className="text-[15px] sm:text-base text-gray-800 leading-relaxed whitespace-pre-line">
                     {lang === 'TH' ? selectedItem.description_th : selectedItem.description_en}
@@ -990,15 +1088,6 @@ export default function Home() {
                         : `${ALL_STUDENT_SHOPS.length} student shops · Tap any poster to zoom in`}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => setActiveTab('home')}
-                      className="text-xs md:text-sm text-[#154c2e] font-semibold bg-emerald-50 px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition cursor-pointer border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                    >
-                      <span>←</span>
-                      <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
-                    </button>
-                  </div>
                 </div>
 
                 {/* แกลเลอรีโปสเตอร์ร้านค้านิสิตทั้งหมด 31 ร้าน */}
@@ -1039,6 +1128,42 @@ export default function Home() {
                 </div>
               </div>
             </div>
+          ) : activeTab === 'history' ? (
+            /* หน้าประวัติการจัดงานเกษตรแฟร์ นนทรีอีสาน */
+            <div className={`px-3 sm:px-4 py-4 md:py-6 ${viewMode === 'desktop' ? 'max-w-4xl' : 'max-w-md'} mx-auto space-y-5 animate-fade-in`}>
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div>
+                  <h2 className={`text-lg ${viewMode === 'desktop' ? 'md:text-2xl' : 'text-lg'} font-bold text-[#154c2e] flex items-center gap-2`}>
+                    <BookOpen size={viewMode === 'desktop' ? 24 : 20} className="text-[#154c2e]" />
+                    <span>{lang === 'TH' ? 'ประวัติการจัดงานเกษตรแฟร์ นนทรีอีสาน' : 'History of Kaset Fair Nonsee Isan'}</span>
+                  </h2>
+                  <p className="text-[11px] md:text-xs text-gray-500 mt-0.5">
+                    {lang === 'TH' ? 'มหาวิทยาลัยเกษตรศาสตร์ วิทยาเขตเฉลิมพระเกียรติ จังหวัดสกลนคร' : 'Kasetsart University Chalermphrakiat Sakon Nakhon Province Campus'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-5 sm:p-8 shadow-xs border border-emerald-100 space-y-6">
+                <div className="rounded-2xl overflow-hidden border border-gray-100 bg-gray-50 shadow-2xs max-w-2xl mx-auto">
+                  <img
+                    src={assetUrl('/history-poster.jpg')}
+                    alt="ประวัติการจัดงานเกษตรแฟร์ นนทรีอีสาน"
+                    className="w-full h-auto object-contain block"
+                  />
+                </div>
+
+                <div className="text-xs sm:text-sm text-gray-700 leading-relaxed space-y-4 pt-2">
+                  <p>
+                    มหาวิทยาลัยเกษตรศาสตร์ มุ่งสร้างและถ่ายทอดองค์ความรู้ งานวิจัย และนวัตกรรมเพื่อการพัฒนาประเทศอย่างยั่งยืน
+                    พร้อมกระจายโอกาสทางการศึกษาไปยังภูมิภาคต่างๆ ทั้ง 4 วิทยาเขต โดยวิทยาเขตเฉลิมพระเกียรติ จังหวัดสกลนคร ก่อตั้งขึ้นเมื่อปี พ.ศ. 2538
+                  </p>
+                  <p>
+                    งานเกษตรแฟร์ นนทรีอีสาน เริ่มจัดขึ้นครั้งแรกในปี พ.ศ. 2548 เนื่องในโอกาสครบรอบวันเปิดวิทยาเขต เพื่อเป็นศูนย์กลางการเผยแพร่ศักยภาพทางวิชาการ
+                    และถ่ายทอดนวัตกรรมการเกษตรสู่ชุมชน เกษตรกร นักเรียน นิสิต และประชาชนทั่วไป
+                  </p>
+                </div>
+              </div>
+            </div>
           ) : activeTab === 'more' ? (
             /* หน้าข้อมูลเพิ่มเติม: ข้อมูลการติดต่อมหาวิทยาลัยเกษตรศาสตร์ วิทยาเขตเฉลิมพระเกียรติ จังหวัดสกลนคร */
             <div className={`px-3 sm:px-4 py-4 md:py-6 ${viewMode === 'desktop' ? 'max-w-4xl' : 'max-w-md'} mx-auto space-y-4 animate-fade-in`}>
@@ -1051,13 +1176,6 @@ export default function Home() {
                     {lang === 'TH' ? 'มหาวิทยาลัยเกษตรศาสตร์ วิทยาเขตเฉลิมพระเกียรติ จังหวัดสกลนคร (มก.ฉกส.)' : 'Kasetsart University Chalermphrakiat Sakon Nakhon Province Campus'}
                   </p>
                 </div>
-                <button
-                  onClick={() => setActiveTab('home')}
-                  className="text-xs md:text-sm text-[#154c2e] font-semibold bg-emerald-50 px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition cursor-pointer border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                >
-                  <span>←</span>
-                  <span>{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</span>
-                </button>
               </div>
 
               {/* ข้อมูลที่อยู่และช่องทางหลัก */}
@@ -1181,6 +1299,49 @@ export default function Home() {
                   <div className="p-3 rounded-2xl bg-gray-50 border border-gray-100">
                     <div className="font-bold text-gray-800">คณะสาธารณสุขศาสตร์</div>
                     <div className="text-gray-500 mt-1">โทร: 093-329-6556, 042-725-023</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ข้อมูลคณะผู้จัดทำเว็บไซต์ สไตล์ทางการ สุภาพ คลีน สอดคล้องกับกล่องด้านบน */}
+              <div className="bg-white rounded-3xl p-5 shadow-xs border border-gray-100 space-y-4">
+                <div className="border-b border-gray-100 pb-3">
+                  <h3 className="font-bold text-sm sm:text-base text-[#154c2e] flex items-center gap-2">
+                    <GraduationCap size={18} className="text-[#154c2e]" />
+                    <span>{lang === 'TH' ? 'คณะผู้จัดทำเว็บไซต์' : 'Website Developers'}</span>
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {lang === 'TH'
+                      ? 'คณะวิทยาศาสตร์และวิศวกรรมศาสตร์ · สาขาวิทยาการคอมพิวเตอร์'
+                      : 'Faculty of Science and Engineering · Department of Computer Science'}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                  <div className="p-3.5 rounded-2xl bg-gray-50/80 border border-gray-100 flex flex-col justify-between">
+                    <div>
+                      <div className="font-bold text-gray-900 text-sm sm:text-base">นาย ธนรัตน์ จันทร์สมัคร</div>
+                      <div className="text-gray-600 mt-1 flex items-center gap-1.5">
+                        <span className="text-gray-400">รหัสนิสิต</span>
+                        <span className="font-semibold text-gray-800 tracking-wider">6740201444</span>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-emerald-800 font-medium mt-2.5 pt-2 border-t border-gray-200/60">
+                      นิสิตสาขาวิทยาการคอมพิวเตอร์
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-gray-50/80 border border-gray-100 flex flex-col justify-between">
+                    <div>
+                      <div className="font-bold text-gray-900 text-sm sm:text-base">นาย อานัส ธาตุทอง</div>
+                      <div className="text-gray-600 mt-1 flex items-center gap-1.5">
+                        <span className="text-gray-400">รหัสนิสิต</span>
+                        <span className="font-semibold text-gray-800 tracking-wider">6740204265</span>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-emerald-800 font-medium mt-2.5 pt-2 border-t border-gray-200/60">
+                      นิสิตสาขาวิทยาการคอมพิวเตอร์
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1532,7 +1693,12 @@ export default function Home() {
               <p className={`${viewMode === 'desktop' ? 'text-[9px] md:text-xs' : 'text-[9px]'} text-white/70`}>
                 {lang === 'TH' ? 'ติดต่อ: สำนักงานวิทยาเขต | 042-725-042, 061-028-7788' : 'Contact: Campus Office | 042-725-042, 061-028-7788'}
               </p>
-              <p className={`${viewMode === 'desktop' ? 'text-[8.5px] md:text-[11px]' : 'text-[8.5px]'} text-white/50 pt-0.5`}>
+              <p className={`${viewMode === 'desktop' ? 'text-[8.5px] md:text-[11px]' : 'text-[8.5px]'} text-[#facc15]/80 pt-0.5`}>
+                {lang === 'TH'
+                  ? 'พัฒนาโดย: นิสิตสาขาวิทยาการคอมพิวเตอร์ คณะวิทยาศาสตร์และวิศวกรรมศาสตร์ (นาย ธนรัตน์ จันทร์สมัคร, นาย อานัส ธาตุทอง)'
+                  : 'Developed by: Computer Science students, Faculty of Science and Engineering'}
+              </p>
+              <p className={`${viewMode === 'desktop' ? 'text-[8px] md:text-[10px]' : 'text-[8px]'} text-white/45`}>
                 © Copyright Kasetsart University CSC | Kasetfair
               </p>
             </div>
