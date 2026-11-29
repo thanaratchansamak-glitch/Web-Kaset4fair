@@ -16,3 +16,4 @@ services:
         tag: kasetfair
     volumes:
       - /home/kaset4fair/data:/app/data:z
+      - /home/kaset4fair/uploads:/app/data/uploads:z

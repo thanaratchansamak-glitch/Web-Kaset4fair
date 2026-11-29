@@ -3,6 +3,8 @@ import '../screens_css/Home.css';
 import { ALL_EVENTS, BANNER_EVENT, OPEN_HOUSE_EVENT, EXHIBITION_DETAIL_EVENT } from '../data/eventsData';
 import { RECOMMENDED_SHOPS, ALL_STUDENT_SHOPS } from '../data/recommendedShops';
 import { SPONSORS } from '../data/sponsorsData';
+import { FALLBACK_PAGES } from '../data/pagesFallback';
+import { RenderMenuIcon } from '../data/menuIcons';
 import InteractiveMap from '../components/InteractiveMap';
 import {
   Search,
@@ -49,6 +51,10 @@ export default function Home() {
   const [cardsData, setCardsData] = useState(EXHIBITION_CARDS);
   // State เก็บข้อมูลร้านค้าที่ดึงมาจาก SQLite (มี Fallback จาก ALL_STUDENT_SHOPS)
   const [studentShops, setStudentShops] = useState(ALL_STUDENT_SHOPS);
+  // State เก็บข้อมูลเมนูและหน้าเพจแบบไดนามิกจาก SQLite
+  const [navPages, setNavPages] = useState(FALLBACK_PAGES);
+  const [selectedCustomPage, setSelectedCustomPage] = useState(null);
+  const [pcMoreDropdownOpen, setPcMoreDropdownOpen] = useState(false);
 
   // ดึงข้อมูลจาก Backend SQLite (รองรับทั้ง dev proxy และ reverse proxy /kasetfair/)
   useEffect(() => {
@@ -85,8 +91,8 @@ export default function Home() {
           const mapped = data.map((s) => ({
             id: s.id,
             image: s.image || '/shops/student-01.jpg',
-            tag_th: `${s.zone || 'โซนร้านค้า'} · ${s.category || 'สินค้า'}`,
-            tag_en: `${s.zone || 'Stall Zone'} · ${s.category || 'Goods'}`,
+            tag_th: s.tag || (s.category && s.zone ? `${s.zone} · ${s.category}` : (s.tag_th || s.category || s.zone || 'ร้านค้าแนะนำ')),
+            tag_en: s.tag || (s.category && s.zone ? `${s.zone} · ${s.category}` : (s.tag_en || s.category || s.zone || 'Recommended Shop')),
             name_th: s.name,
             name_en: s.name,
             desc_th: s.description || (s.contact ? `ติดต่อ: ${s.contact}` : ''),
@@ -100,6 +106,21 @@ export default function Home() {
       })
       .catch((err) => {
         console.warn('⚠️ ไม่สามารถเชื่อมต่อ API ร้านค้าได้ (ใช้ fallback ในเว็บแทน):', err.message);
+      });
+
+    // 3. ดึงข้อมูลเมนูและหน้าเว็บ (Pages) จาก SQLite
+    fetch(`${apiBase}/pages`)
+      .then((res) => {
+        if (!res.ok) throw new Error('Network response was not ok');
+        return res.json();
+      })
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setNavPages(data);
+        }
+      })
+      .catch((err) => {
+        console.warn('⚠️ ไม่สามารถเชื่อมต่อ API หน้าเว็บได้ (ใช้ fallback แทน):', err.message);
       });
   }, []);
   // โหมดทดสอบ: แสดงปุ่มสลับ PC / Mobile เมื่อรันใน Dev Server (localhost:5173) หรือเปิดด้วย ?preview=1
@@ -152,7 +173,14 @@ export default function Home() {
       alt: 'OPEN HOUSE KU.CSC 2026: ONE KU ALL PATHS',
       hintTh: 'คลิกดูรายละเอียด OPEN HOUSE 2026',
       hintEn: 'Click to view OPEN HOUSE 2026 details',
-      onClick: () => openDetailPage(OPEN_HOUSE_EVENT),
+      onClick: () => {
+        const ohPage = navPages.find((p) => p.slug === 'openhouse');
+        if (ohPage) {
+          handleSelectNavPage(ohPage);
+        } else {
+          openDetailPage(OPEN_HOUSE_EVENT);
+        }
+      },
     },
   ];
 
@@ -188,10 +216,60 @@ export default function Home() {
 
   // ฟังก์ชันเปิดหน้ารายละเอียดแบบเต็มหน้า
   const openDetailPage = (item) => {
-    setDetailFromTab(activeTab === 'detail' ? 'home' : activeTab);
+    setDetailFromTab(activeTab === 'detail' || activeTab === 'custom-page' ? 'home' : activeTab);
+    setSelectedCustomPage(null);
     setSelectedItem(item);
     setActiveTab('detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // รายการเมนูที่ตั้งค่าให้แสดงผล (is_visible = 1)
+  const visiblePages = navPages.filter((p) => Number(p.is_visible) !== 0);
+  // บนคอมพิวเตอร์ ถ้ามีเมนูเกิน 9 ตัว ให้แยกตัวที่เหลือเข้าปุ่ม "เมนูอื่นๆ ▾" เพื่อไม่ให้แถบบนล้นกรอบ
+  const pcPrimaryPages = visiblePages.length > 9 ? visiblePages.slice(0, 8) : visiblePages;
+  const pcOverflowPages = visiblePages.length > 9 ? visiblePages.slice(8) : [];
+
+  const handleSelectNavPage = (page) => {
+    setMenuOpen(false);
+    setPcMoreDropdownOpen(false);
+    if (!page) return;
+    if (page.page_type === 'builtin_home') {
+      setActiveTab('home');
+      setSelectedItem(null);
+      setSelectedCustomPage(null);
+    } else if (page.page_type === 'builtin_activities') {
+      setActiveTab('activities');
+      setSelectedItem(null);
+      setSelectedCustomPage(null);
+    } else if (page.page_type === 'builtin_map') {
+      setActiveTab('map');
+      setSelectedItem(null);
+      setSelectedCustomPage(null);
+    } else if (page.page_type === 'builtin_shop') {
+      setActiveTab('shop');
+      setSelectedItem(null);
+      setSelectedCustomPage(null);
+    } else if (page.page_type === 'builtin_more') {
+      setActiveTab('more');
+      setSelectedItem(null);
+      setSelectedCustomPage(null);
+    } else {
+      // หน้าเนื้อหาแบบ Custom (รวมถึง OPEN HOUSE, นิทรรศการ, ประชุมวิชาการ, ประวัติงาน และหน้าที่แอดมินสร้างใหม่)
+      setSelectedItem(null);
+      setSelectedCustomPage(page);
+      setActiveTab('custom-page');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const isNavPageActive = (page) => {
+    if (!page) return false;
+    if (page.page_type === 'builtin_home') return activeTab === 'home';
+    if (page.page_type === 'builtin_activities') return activeTab === 'activities';
+    if (page.page_type === 'builtin_map') return activeTab === 'map';
+    if (page.page_type === 'builtin_shop') return activeTab === 'shop';
+    if (page.page_type === 'builtin_more') return activeTab === 'more';
+    return activeTab === 'custom-page' && selectedCustomPage?.id === page.id;
   };
 
   // ค้นหาเฉพาะ ร้านค้านิสิต และ กิจกรรม/นิทรรศการ/การประกวด
@@ -218,25 +296,45 @@ export default function Home() {
               if (idx >= 0) setSelectedShopIdx(idx);
             },
           })),
-        ...[BANNER_EVENT, OPEN_HOUSE_EVENT, EXHIBITION_DETAIL_EVENT, ...cardsData]
-          .filter((item) =>
-            [item.title_th, item.title_en, item.location_info_th, item.location_info_en, item.detail_th, item.detail_en]
-              .filter(Boolean)
-              .some((t) => String(t).toLowerCase().includes(q))
-          )
-          .slice(0, 8)
-          .map((item) => ({
-            key: `ev-${item.id}`,
-            badge: lang === 'TH' ? 'กิจกรรม' : 'Event',
-            badgeCls: 'bg-emerald-100 text-[#154c2e]',
-            title: lang === 'TH' ? item.title_th : item.title_en,
-            sub: lang === 'TH' ? item.location_info_th : item.location_info_en,
-            onSelect: () => {
-              setSearchOpen(false);
-              setSearchQuery('');
-              openDetailPage(item);
-            },
-          })),
+          ...[BANNER_EVENT, ...cardsData]
+            .filter((item) =>
+              [item.title_th, item.title_en, item.location_info_th, item.location_info_en, item.description_th, item.detail_th]
+                .filter(Boolean)
+                .some((t) => String(t).toLowerCase().includes(q))
+            )
+            .slice(0, 8)
+            .map((item) => ({
+              key: `ev-${item.id}`,
+              badge: lang === 'TH' ? 'กิจกรรม' : 'Event',
+              badgeCls: 'bg-emerald-100 text-[#154c2e]',
+              title: lang === 'TH' ? item.title_th : item.title_en,
+              sub: lang === 'TH' ? item.location_info_th : item.location_info_en,
+              onSelect: () => {
+                setSearchOpen(false);
+                setSearchQuery('');
+                openDetailPage(item);
+              },
+            })),
+          ...visiblePages
+            .filter((p) => p.page_type === 'custom')
+            .filter((p) =>
+              [p.menu_title, p.menu_subtitle, p.content_title, p.description, p.location_info]
+                .filter(Boolean)
+                .some((t) => String(t).toLowerCase().includes(q))
+            )
+            .slice(0, 5)
+            .map((p) => ({
+              key: `pg-${p.id}`,
+              badge: 'หน้าเว็บ',
+              badgeCls: 'bg-amber-100 text-amber-800',
+              title: p.content_title || p.menu_title,
+              sub: p.menu_subtitle || p.location_info,
+              onSelect: () => {
+                setSearchOpen(false);
+                setSearchQuery('');
+                handleSelectNavPage(p);
+              },
+            })),
       ]
     : [];
 
@@ -296,101 +394,73 @@ export default function Home() {
             </div>
           </div>
 
-          {/* เมนูกลางเฉพาะบนจอ PC ในโหมด Desktop (สไตล์โมเดิร์นคลีนตามเว็บเกษตรกำแพงแสน) */}
+          {/* เมนูกลางเฉพาะบนจอ PC ในโหมด Desktop (ดึงจากฐานข้อมูล ไดนามิก 100%) */}
           {viewMode === 'desktop' && (
-            <nav className="hidden md:flex items-center gap-2 lg:gap-3">
-              <button
-                onClick={() => { setActiveTab('home'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'home' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'หน้าแรก' : 'Home'}
-              </button>
-              <button
-                onClick={() => { setActiveTab('activities'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'activities' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'กิจกรรม/ประกวด' : 'Activities'}
-              </button>
-              <button
-                onClick={() => openDetailPage(OPEN_HOUSE_EVENT)}
-                className={`pc-nav-item ${activeTab === 'detail' && selectedItem?.id === 12 ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'OPEN HOUSE' : 'Open House'}
-              </button>
-              <button
-                onClick={() => openDetailPage(EXHIBITION_DETAIL_EVENT)}
-                className={`pc-nav-item ${activeTab === 'detail' && selectedItem?.id === 14 ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'นิทรรศการ' : 'Exhibition'}
-              </button>
-              <button
-                onClick={() => {
-                  const conf = cardsData.find(c => c.id === 10 || c.title_th?.includes('ประชุมวิชาการ')) || cardsData[cardsData.length - 1];
-                  openDetailPage(conf);
-                }}
-                className={`pc-nav-item ${activeTab === 'detail' && selectedItem?.id === 10 ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'ประชุมวิชาการ' : 'Conference'}
-              </button>
-              <button
-                onClick={() => { setActiveTab('map'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'map' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'แผนที่' : 'Map'}
-              </button>
-              <button
-                onClick={() => { setActiveTab('shop'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'shop' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'ร้านค้า' : 'Shop'}
-              </button>
-              <button
-                onClick={() => { setActiveTab('history'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'history' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'ประวัติงาน' : 'History'}
-              </button>
-              <button
-                onClick={() => { setActiveTab('more'); setSelectedItem(null); }}
-                className={`pc-nav-item ${activeTab === 'more' ? 'active' : ''}`}
-              >
-                {lang === 'TH' ? 'เพิ่มเติม' : 'More'}
-              </button>
+            <nav className="hidden md:flex items-center gap-1.5 lg:gap-2.5 flex-wrap">
+              {pcPrimaryPages.map((page) => (
+                <button
+                  key={page.id || page.slug}
+                  onClick={() => handleSelectNavPage(page)}
+                  className={`pc-nav-item ${isNavPageActive(page) ? 'active' : ''}`}
+                >
+                  {page.menu_title}
+                </button>
+              ))}
+
+              {/* กรณีมีเมนูเกิน 9 หน้า จะรวบเข้า Dropdown "เมนูอื่นๆ ▾" ให้เรียบร้อย ไม่ล้นแถบ */}
+              {pcOverflowPages.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setPcMoreDropdownOpen((prev) => !prev)}
+                    className={`pc-nav-item inline-flex items-center gap-1 ${
+                      pcOverflowPages.some((p) => isNavPageActive(p)) ? 'active' : ''
+                    }`}
+                  >
+                    <span>เมนูอื่นๆ</span>
+                    <ChevronDown size={14} />
+                  </button>
+                  {pcMoreDropdownOpen && (
+                    <div
+                      className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-emerald-100 py-1.5 z-50"
+                      onMouseLeave={() => setPcMoreDropdownOpen(false)}
+                    >
+                      {pcOverflowPages.map((page) => (
+                        <button
+                          key={page.id || page.slug}
+                          onClick={() => handleSelectNavPage(page)}
+                          className={`w-full px-3.5 py-2.5 text-left text-xs font-semibold flex items-center gap-2.5 hover:bg-emerald-50 transition cursor-pointer ${
+                            isNavPageActive(page) ? 'bg-emerald-50 text-[#154c2e]' : 'text-gray-700'
+                          }`}
+                        >
+                          <span className="w-7 h-7 rounded-lg bg-emerald-100/70 text-[#154c2e] flex items-center justify-center shrink-0">
+                            <RenderMenuIcon icon={page.icon} size={15} />
+                          </span>
+                          <span className="truncate">{page.menu_title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </nav>
           )}
 
-          {/* ฝั่งขวา: แว่นขยาย + TH/EN + ปุ่มเมนูแฮมเบอร์เกอร์ */}
+          {/* ฝั่งขวา: แว่นขยาย + ปุ่มเมนูแฮมเบอร์เกอร์ */}
           <div className="flex items-center gap-1.5 shrink-0">
             {/* ปุ่มค้นหา */}
             <button
               onClick={() => setSearchOpen(!searchOpen)}
               className="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-50 cursor-pointer bg-white shadow-2xs transition"
-              title={lang === 'TH' ? 'ค้นหา' : 'Search'}
+              title="ค้นหา"
             >
               {searchOpen ? <X size={15} /> : <Search size={15} />}
             </button>
-
-            {/* ปุ่มสลับภาษา TH | EN */}
-            <div className="flex items-center text-xs font-semibold border border-gray-200 rounded-full overflow-hidden bg-white shadow-2xs">
-              <button
-                onClick={() => setLang('TH')}
-                className={`px-2 py-1 transition cursor-pointer ${lang === 'TH' ? 'bg-[#154c2e] text-white' : 'text-gray-500'}`}
-              >
-                TH
-              </button>
-              <button
-                onClick={() => setLang('EN')}
-                className={`px-2 py-1 transition cursor-pointer ${lang === 'EN' ? 'bg-[#154c2e] text-white' : 'text-gray-500'}`}
-              >
-                EN
-              </button>
-            </div>
 
             {/* ปุ่มแถบเมนู (แสดงบนมือถือ หรือเมื่อสลับเป็นโหมดจำลองมือถือ) */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className={`${viewMode === 'desktop' ? 'md:hidden' : 'flex'} w-8 h-8 rounded-full bg-[#154c2e] hover:bg-[#0f3a22] border-2 border-[#c5a059] flex items-center justify-center text-amber-300 shadow-sm transition active:scale-95 cursor-pointer shrink-0`}
-              title={lang === 'TH' ? 'เมนูนำทาง' : 'Navigation Menu'}
+              title="เมนูนำทาง"
             >
               {menuOpen ? <X size={16} /> : <MenuIcon size={16} />}
             </button>
@@ -509,177 +579,36 @@ export default function Home() {
               </div>
 
               <div className="p-3 space-y-2 flex-1 overflow-y-auto">
-                <button
-                  onClick={() => { setActiveTab('home'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'home'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'home' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-gray-100 text-gray-600'}`}>
-                    <HomeIcon size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'หน้าหลัก' : 'Home'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'หน้าแรกของงาน' : 'Main Event Page'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => { setActiveTab('map'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'map'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'map' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-amber-100/70 text-amber-700'}`}>
-                    <MapPin size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'แผนที่งาน' : 'Event Map'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'ผังมหาวิทยาลัย' : 'Campus Layout'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => { setActiveTab('activities'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'activities'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'activities' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-emerald-100/60 text-[#154c2e]'}`}>
-                    <Calendar size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'กิจกรรม/ประกวด' : 'Activities'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'ข่าวประชาสัมพันธ์และการประกวด' : 'News & Contests'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    openDetailPage(OPEN_HOUSE_EVENT);
-                    setMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'detail' && selectedItem?.id === 12
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'detail' && selectedItem?.id === 12 ? 'bg-[#154c2e] text-[#facc15]' : 'bg-emerald-100/70 text-[#154c2e]'}`}>
-                    <GraduationCap size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">OPEN HOUSE 2026</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'เปิดบ้าน 4 คณะ & ลงทะเบียน' : 'Open House & Registration'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    openDetailPage(EXHIBITION_DETAIL_EVENT);
-                    setMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'detail' && selectedItem?.id === 14
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'detail' && selectedItem?.id === 14 ? 'bg-[#154c2e] text-[#facc15]' : 'bg-lime-100/70 text-lime-700'}`}>
-                    <Sprout size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'นิทรรศการ' : 'Exhibition'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'รายละเอียดนิทรรศการ 14 จุด' : '14 Exhibition Points'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    const conf = cardsData.find(c => c.id === 10 || c.title_th?.includes('ประชุมวิชาการ')) || cardsData[cardsData.length - 1];
-                    openDetailPage(conf);
-                    setMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'detail' && selectedItem?.id === 10
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'detail' && selectedItem?.id === 10 ? 'bg-[#154c2e] text-[#facc15]' : 'bg-sky-100/70 text-sky-700'}`}>
-                    <GraduationCap size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'ประชุมวิชาการ' : 'Conference'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'งานประชุมวิชาการระดับชาติ' : 'Academic Conference'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => { setActiveTab('shop'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'shop'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'shop' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-orange-100/70 text-orange-700'}`}>
-                    <ShoppingBag size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'ร้านค้า' : 'Shop'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'โซนร้านค้าและอาหาร' : 'Shops & Food Zones'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => { setActiveTab('history'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'history'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'history' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-amber-100/70 text-amber-800'}`}>
-                    <BookOpen size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'ประวัติงาน' : 'History'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'ประวัติการจัดงานเกษตรแฟร์ นนทรีอีสาน' : 'History of Kaset Fair Nonsee Isan'}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => { setActiveTab('more'); setSelectedItem(null); setMenuOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${activeTab === 'more'
-                    ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
-                    : 'text-gray-700 hover:bg-gray-50 border border-transparent'
-                    }`}
-                >
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${activeTab === 'more' ? 'bg-[#154c2e] text-[#facc15]' : 'bg-gray-100 text-gray-600'}`}>
-                    <MoreHorizontal size={18} />
-                  </div>
-                  <div className="text-left">
-                    <div className="font-bold">{lang === 'TH' ? 'เพิ่มเติม' : 'More'}</div>
-                    <div className="text-[10px] text-gray-400 font-normal">
-                      {lang === 'TH' ? 'ข้อมูลติดต่อและอื่นๆ' : 'Contact & Info'}
-                    </div>
-                  </div>
-                </button>
+                {visiblePages.map((page) => {
+                  const active = isNavPageActive(page);
+                  return (
+                    <button
+                      key={page.id || page.slug}
+                      onClick={() => handleSelectNavPage(page)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-semibold transition menu-item-hover cursor-pointer ${
+                        active
+                          ? 'bg-emerald-50 text-[#154c2e] border border-emerald-300 shadow-xs'
+                          : 'text-gray-700 hover:bg-gray-50 border border-transparent'
+                      }`}
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          active ? 'bg-[#154c2e] text-[#facc15]' : 'bg-emerald-100/60 text-[#154c2e]'
+                        }`}
+                      >
+                        <RenderMenuIcon icon={page.icon} size={18} />
+                      </div>
+                      <div className="text-left min-w-0">
+                        <div className="font-bold truncate">{page.menu_title}</div>
+                        {page.menu_subtitle && (
+                          <div className="text-[10px] text-gray-400 font-normal truncate">
+                            {page.menu_subtitle}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="p-3 border-t border-gray-100 bg-gray-50 text-center text-[11px] text-gray-400">
@@ -915,20 +844,28 @@ export default function Home() {
               </button>
 
               <button
-                onClick={() => openDetailPage(OPEN_HOUSE_EVENT)}
+                onClick={() => {
+                  const ohPage = navPages.find((p) => p.slug === 'openhouse');
+                  if (ohPage) handleSelectNavPage(ohPage);
+                  else openDetailPage(OPEN_HOUSE_EVENT);
+                }}
                 className={`whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-6 md:py-3' : 'px-3.5 py-2.5'} shrink-0 cursor-pointer shadow-md hover:scale-105 transition-all duration-200 bg-[#154c2e] hover:bg-[#0f3821] text-[#facc15] font-bold rounded-xl border border-emerald-700/80 inline-flex items-center gap-1.5`}
               >
                 <GraduationCap size={16} className="shrink-0 text-[#facc15]" />
-                <span>OPEN HOUSE 2026</span>
+                <span>{navPages.find((p) => p.slug === 'openhouse')?.menu_title || 'OPEN HOUSE 2026'}</span>
                 <ChevronRight size={16} className="shrink-0" />
               </button>
 
               <button
-                onClick={() => setActiveTab('history')}
+                onClick={() => {
+                  const histPage = navPages.find((p) => p.slug === 'history');
+                  if (histPage) handleSelectNavPage(histPage);
+                  else setActiveTab('history');
+                }}
                 className={`whitespace-nowrap text-[11px] sm:text-xs ${viewMode === 'desktop' ? 'md:text-sm md:px-6 md:py-3' : 'px-3.5 py-2.5'} shrink-0 cursor-pointer shadow-md hover:scale-105 transition-all duration-200 bg-white hover:bg-emerald-50 text-[#154c2e] font-bold rounded-xl border border-emerald-200 inline-flex items-center gap-1.5`}
               >
                 <BookOpen size={16} className="shrink-0 text-[#154c2e]" />
-                <span>{lang === 'TH' ? 'ประวัติงาน' : 'History'}</span>
+                <span>{navPages.find((p) => p.slug === 'history')?.menu_title || 'ประวัติงาน'}</span>
                 <ChevronRight size={16} className="shrink-0" />
               </button>
             </div>
@@ -1003,6 +940,102 @@ export default function Home() {
                   ))}
                 </div>
               </div>
+            </div>
+          ) : activeTab === 'custom-page' && selectedCustomPage ? (
+            /* หน้าเนื้อหาไดนามิกที่จัดการจากระบบแอดมิน (แก้ไข/สร้างหน้าใหม่ได้อิสระ) */
+            <div className={`px-3 sm:px-4 py-4 md:py-8 ${viewMode === 'desktop' ? 'max-w-3xl' : 'max-w-md'} mx-auto space-y-4 animate-fade-in`}>
+              <div className="flex items-center justify-start gap-2">
+                <button
+                  onClick={() => {
+                    setActiveTab('home');
+                    setSelectedCustomPage(null);
+                  }}
+                  className="text-xs md:text-sm text-[#154c2e] font-semibold bg-white/95 px-3.5 py-1.5 rounded-full hover:bg-emerald-50 transition cursor-pointer border border-emerald-200 shrink-0 whitespace-nowrap inline-flex items-center gap-1 shadow-2xs"
+                >
+                  <span>←</span>
+                  <span>หน้าหลัก</span>
+                </button>
+              </div>
+
+              <article className="bg-white/95 backdrop-blur-xs rounded-3xl p-5 sm:p-8 md:p-10 shadow-sm border border-emerald-100/70 space-y-6">
+                {/* 1. หัวข้อใหญ่ด้านบนสุด */}
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-100 text-[#154c2e] flex items-center justify-center shrink-0 mt-0.5">
+                    <RenderMenuIcon icon={selectedCustomPage.icon} size={22} />
+                  </div>
+                  <div className="min-w-0">
+                    <h1 className="text-xl sm:text-2xl md:text-[30px] font-bold text-[#154c2e] leading-snug tracking-tight">
+                      {selectedCustomPage.content_title || selectedCustomPage.menu_title}
+                    </h1>
+                    {selectedCustomPage.menu_subtitle && (
+                      <p className="text-xs sm:text-sm text-gray-500 mt-1">{selectedCustomPage.menu_subtitle}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* 2. รูปโปสเตอร์ / รูปประกอบหน้าเว็บ (แสดงเมื่อมีรูป) */}
+                {selectedCustomPage.image_url && (
+                  <div className="w-full overflow-hidden rounded-2xl bg-white border border-gray-100">
+                    <img
+                      src={assetUrl(selectedCustomPage.image_url)}
+                      alt={selectedCustomPage.content_title || selectedCustomPage.menu_title}
+                      className="w-full h-auto object-contain block"
+                    />
+                  </div>
+                )}
+
+                {/* 3. ปุ่มกดลิงก์ภายนอก (ถ้าแอดมินตั้งค่าไว้ เช่น ปุ่มลงทะเบียน) */}
+                {selectedCustomPage.external_url && (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 border border-emerald-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="text-[#154c2e] font-bold text-sm sm:text-base">
+                        🔗 {selectedCustomPage.external_label || 'ลิงก์ที่เกี่ยวข้อง / ลงทะเบียน'}
+                      </div>
+                      <p className="text-xs text-emerald-800 break-all line-clamp-1">
+                        {selectedCustomPage.external_url}
+                      </p>
+                    </div>
+                    <a
+                      href={selectedCustomPage.external_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 bg-[#154c2e] hover:bg-[#0e3520] text-[#facc15] font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md hover:shadow-lg hover:scale-[1.02] transition-all duration-200 cursor-pointer"
+                    >
+                      <span>{selectedCustomPage.external_label || 'เปิดลิงก์'}</span>
+                      <span>→</span>
+                    </a>
+                  </div>
+                )}
+
+                {/* 4. เนื้อหาบทความ */}
+                {selectedCustomPage.description && (
+                  <div className="text-[15px] sm:text-base text-gray-800 leading-relaxed whitespace-pre-line pt-1">
+                    {selectedCustomPage.description}
+                  </div>
+                )}
+
+                {/* 5. กำหนดการและสถานที่ (แสดงเฉพาะเมื่อกรอกไว้) */}
+                {(selectedCustomPage.time_info || selectedCustomPage.location_info) && (
+                  <div className="pt-5 border-t border-gray-100 space-y-2.5 text-[15px] sm:text-base text-gray-800">
+                    <h3 className="font-bold text-emerald-600 flex items-center gap-2">
+                      <span>📌</span>
+                      <span>กำหนดการและสถานที่</span>
+                    </h3>
+                    <ul className="space-y-1.5 pl-1">
+                      {selectedCustomPage.time_info && (
+                        <li>
+                          • <strong>วันและเวลา:</strong> {selectedCustomPage.time_info}
+                        </li>
+                      )}
+                      {selectedCustomPage.location_info && (
+                        <li>
+                          • <strong>สถานที่:</strong> {selectedCustomPage.location_info}
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </article>
             </div>
           ) : activeTab === 'detail' && selectedItem ? (
             /* หน้ารายละเอียดสไตล์บทความข่าวประชาสัมพันธ์ (หัวข้อใหญ่บนสุด -> โปสเตอร์เต็มใบ -> เนื้อหาอ่านง่าย) */

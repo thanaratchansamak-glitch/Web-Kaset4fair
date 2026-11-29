@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY backend/package.json ./
 RUN npm install --omit=dev
 
-COPY backend/server.js backend/exhibitions-seed.js backend/stalls-seed.js ./
+COPY backend/server.js backend/exhibitions-seed.js backend/stalls-seed.js backend/pages-seed.js ./
 COPY --from=frontend-builder /app/backend/public ./public
 
 EXPOSE 4001
