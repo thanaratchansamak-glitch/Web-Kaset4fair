@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Lock, LogOut, Plus, Edit, Trash2, Save, X, Eye, RefreshCw,
-  Calendar, MapPin, Clock, LayoutGrid, Store, BarChart3, ArrowLeft, CheckCircle2, AlertCircle
+  Calendar, MapPin, Clock, LayoutGrid, Store, BarChart3, ArrowLeft, CheckCircle2, AlertCircle,
+  Upload, Image as ImageIcon
 } from 'lucide-react';
 
 const API_BASE = '/kasetfair/api';
@@ -46,6 +47,7 @@ export default function Admin() {
   // Stats state
   const [stats, setStats] = useState(null);
   const [loadingStats, setLoadingStats] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   // Status notification
   const [toast, setToast] = useState({ show: false, msg: '', type: 'success' });
@@ -171,6 +173,58 @@ export default function Admin() {
     setEditingExhibition(item);
   };
 
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น (.jpg, .png, .webp)', 'error');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('ขนาดไฟล์รูปภาพต้องไม่เกิน 15 MB', 'error');
+      return;
+    }
+
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = reader.result;
+        const res = await fetch(`${API_BASE}/admin/upload`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            filename: file.name,
+            base64
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'อัปโหลดรูปภาพไม่สำเร็จ');
+
+        setExhibitionForm((prev) => ({
+          ...prev,
+          image_url: data.url
+        }));
+        showToast('อัปโหลดรูปภาพสำเร็จแล้ว!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setIsUploading(false);
+      }
+    };
+    reader.onerror = () => {
+      setIsUploading(false);
+      showToast('เกิดข้อผิดพลาดในการอ่านไฟล์รูปภาพ', 'error');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const saveExhibition = async (e) => {
     e.preventDefault();
     const isNew = editingExhibition?.isNew;
@@ -231,10 +285,11 @@ export default function Admin() {
   const openNewStallModal = () => {
     setStallForm({
       name: '',
-      zone: 'โซน A (อาหารและเครื่องดื่ม)',
-      category: 'อาหาร',
+      zone: 'โซนนิสิต',
+      category: 'อาหาร/เครื่องดื่ม',
       description: '',
-      contact: ''
+      contact: 'โซนนิสิต มก.ฉกส.',
+      image: '/shops/student-01.jpg'
     });
     setEditingStall({ isNew: true });
   };
@@ -242,10 +297,11 @@ export default function Admin() {
   const openEditStallModal = (item) => {
     setStallForm({
       name: item.name || '',
-      zone: item.zone || '',
-      category: item.category || 'อาหาร',
+      zone: item.zone || 'โซนนิสิต',
+      category: item.category || 'อาหาร/เครื่องดื่ม',
       description: item.description || '',
-      contact: item.contact || ''
+      contact: item.contact || '',
+      image: item.image || '/shops/student-01.jpg'
     });
     setEditingStall(item);
   };
@@ -853,11 +909,12 @@ export default function Admin() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
-                      <th style={{ padding: '12px 16px', width: '60px' }}>ID</th>
+                      <th style={{ padding: '12px 16px', width: '50px' }}>ID</th>
+                      <th style={{ padding: '12px 16px', width: '70px' }}>รูปภาพ</th>
                       <th style={{ padding: '12px 16px' }}>ชื่อร้านค้า</th>
-                      <th style={{ padding: '12px 16px', width: '220px' }}>โซน</th>
+                      <th style={{ padding: '12px 16px', width: '180px' }}>โซน</th>
                       <th style={{ padding: '12px 16px', width: '130px' }}>ประเภท</th>
-                      <th style={{ padding: '12px 16px', width: '140px' }}>เบอร์ติดต่อ</th>
+                      <th style={{ padding: '12px 16px', width: '140px' }}>สถานที่/ติดต่อ</th>
                       <th style={{ padding: '12px 16px', width: '130px', textAlign: 'center' }}>จัดการ</th>
                     </tr>
                   </thead>
@@ -865,6 +922,20 @@ export default function Admin() {
                     {stalls.map((item) => (
                       <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td style={{ padding: '12px 16px', fontWeight: '600', color: '#64748b' }}>{item.id}</td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <img
+                            src={item.image ? (item.image.startsWith('http') ? item.image : `/kasetfair${item.image.startsWith('/') ? '' : '/'}${item.image}`) : '/kasetfair/shops/student-01.jpg'}
+                            alt=""
+                            style={{
+                              width: '48px',
+                              height: '48px',
+                              objectFit: 'cover',
+                              borderRadius: '8px',
+                              border: '1px solid #e2e8f0'
+                            }}
+                            onError={(e) => { e.target.src = '/kasetfair/shops/student-01.jpg'; }}
+                          />
+                        </td>
                         <td style={{ padding: '12px 16px' }}>
                           <div style={{ fontWeight: '600', color: '#1e293b' }}>{item.name}</div>
                           {item.description && (
@@ -1077,32 +1148,99 @@ export default function Admin() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                    เส้นทางรูปภาพโปสเตอร์ (Path) *
+              {/* Photo Upload & Preview Section */}
+              <div style={{
+                background: '#f8fafc',
+                border: '1.5px dashed #cbd5e1',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ fontSize: '13px', fontWeight: '700', color: '#166534', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ImageIcon size={16} /> ภาพโปสเตอร์กิจกรรม
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={exhibitionForm.image_url}
-                    onChange={(e) => setExhibitionForm({ ...exhibitionForm, image_url: e.target.value })}
-                    placeholder="/events/competition-1.jpg"
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
+                  <label style={{
+                    background: isUploading ? '#94a3b8' : '#15803d',
+                    color: '#fff',
+                    padding: '7px 14px',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: isUploading ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <Upload size={14} />
+                    <span>{isUploading ? 'กำลังอัปโหลด...' : 'เลือกรูปภาพจากเครื่อง'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploading}
+                      onChange={handleFileUpload}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                    ลำดับการแสดงผล (Sort Order)
-                  </label>
-                  <input
-                    type="number"
-                    value={exhibitionForm.sort_order}
-                    onChange={(e) => setExhibitionForm({ ...exhibitionForm, sort_order: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
-                  />
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                  {/* Image Preview Box */}
+                  <div style={{
+                    width: '80px',
+                    height: '110px',
+                    background: '#e2e8f0',
+                    borderRadius: '8px',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '1px solid #cbd5e1',
+                    flexShrink: 0
+                  }}>
+                    {exhibitionForm.image_url ? (
+                      <img
+                        src={exhibitionForm.image_url.startsWith('http') ? exhibitionForm.image_url : `/kasetfair${exhibitionForm.image_url.startsWith('/') ? '' : '/'}${exhibitionForm.image_url}`}
+                        alt="Preview"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => { e.target.src = '/kasetfair/events/exhibition-1.jpg'; }}
+                      />
+                    ) : (
+                      <ImageIcon size={28} color="#94a3b8" />
+                    )}
+                  </div>
+
+                  <div style={{ flex: 1 }}>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#64748b', marginBottom: '4px' }}>
+                      URL หรือ เส้นทางไฟล์ (สามารถอัปโหลดด้วยปุ่มด้านบน หรือวางลิงก์รูปภาพโดยตรง)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={exhibitionForm.image_url}
+                      onChange={(e) => setExhibitionForm({ ...exhibitionForm, image_url: e.target.value })}
+                      placeholder="/uploads/event-xxx.jpg หรือ https://..."
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '13px', boxSizing: 'border-box' }}
+                    />
+                    <p style={{ fontSize: '11px', color: '#94a3b8', margin: '4px 0 0' }}>
+                      * เมื่อกดเลือกรูปจากเครื่อง ระบบจะอัปโหลดและสร้าง URL ให้อัตโนมัติทันที
+                    </p>
+                  </div>
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
+                  ลำดับการแสดงผล (Sort Order)
+                </label>
+                <input
+                  type="number"
+                  value={exhibitionForm.sort_order}
+                  onChange={(e) => setExhibitionForm({ ...exhibitionForm, sort_order: Number(e.target.value) })}
+                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
+                />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1279,6 +1417,101 @@ export default function Admin() {
                     onChange={(e) => setStallForm({ ...stallForm, contact: e.target.value })}
                     placeholder="08X-XXX-XXXX"
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+
+              {/* Stall Photo Upload & Preview */}
+              <div style={{
+                background: '#f8fafc',
+                border: '1.5px dashed #cbd5e1',
+                borderRadius: '12px',
+                padding: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ fontSize: '13px', fontWeight: '700', color: '#166534', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ImageIcon size={16} /> ภาพป้ายร้านค้า
+                  </label>
+                  <label style={{
+                    background: isUploading ? '#94a3b8' : '#15803d',
+                    color: '#fff',
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: isUploading ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}>
+                    <Upload size={14} />
+                    <span>{isUploading ? 'กำลังอัปโหลด...' : 'เลือกรูปภาพ'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploading}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setIsUploading(true);
+                        const reader = new FileReader();
+                        reader.onload = async () => {
+                          try {
+                            const res = await fetch(`${API_BASE}/admin/upload`, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                              body: JSON.stringify({ filename: file.name, base64: reader.result })
+                            });
+                            const data = await res.json();
+                            if (!res.ok) throw new Error(data.error || 'อัปโหลดไม่สำเร็จ');
+                            setStallForm(prev => ({ ...prev, image: data.url }));
+                            showToast('อัปโหลดรูปภาพร้านค้าสำเร็จ!');
+                          } catch (err) {
+                            showToast(err.message, 'error');
+                          } finally {
+                            setIsUploading(false);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
+                  <div style={{
+                    width: '60px',
+                    height: '60px',
+                    background: '#e2e8f0',
+                    borderRadius: '8px',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '1px solid #cbd5e1',
+                    flexShrink: 0
+                  }}>
+                    {stallForm.image ? (
+                      <img
+                        src={stallForm.image.startsWith('http') ? stallForm.image : `/kasetfair${stallForm.image.startsWith('/') ? '' : '/'}${stallForm.image}`}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => { e.target.src = '/kasetfair/shops/student-01.jpg'; }}
+                      />
+                    ) : (
+                      <ImageIcon size={22} color="#94a3b8" />
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={stallForm.image || ''}
+                    onChange={(e) => setStallForm({ ...stallForm, image: e.target.value })}
+                    placeholder="/shops/student-01.jpg หรือ /uploads/..."
+                    style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '13px' }}
                   />
                 </div>
               </div>

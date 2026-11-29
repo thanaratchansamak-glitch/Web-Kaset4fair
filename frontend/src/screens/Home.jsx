@@ -47,27 +47,59 @@ export default function Home() {
   const [selectedItem, setSelectedItem] = useState(null);
   // State เก็บข้อมูลที่ดึงมาจาก SQLite (มี Fallback เริ่มต้นจาก EXHIBITION_CARDS เผื่อเซิร์ฟเวอร์ยังไม่เปิด)
   const [cardsData, setCardsData] = useState(EXHIBITION_CARDS);
+  // State เก็บข้อมูลร้านค้าที่ดึงมาจาก SQLite (มี Fallback จาก ALL_STUDENT_SHOPS)
+  const [studentShops, setStudentShops] = useState(ALL_STUDENT_SHOPS);
 
   // ดึงข้อมูลจาก Backend SQLite (รองรับทั้ง dev proxy และ reverse proxy /kasetfair/)
   useEffect(() => {
     const apiBase = window.location.pathname.startsWith('/kasetfair')
       ? '/kasetfair/api'
       : '/api';
-    const backendUrl = `${apiBase}/exhibitions`;
 
-    fetch(backendUrl)
+    // 1. ดึงข้อมูลนิทรรศการและการประกวด
+    fetch(`${apiBase}/exhibitions`)
       .then((res) => {
         if (!res.ok) throw new Error('Network response was not ok');
         return res.json();
       })
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
-          console.log('✅ โหลดข้อมูลจาก SQLite สำเร็จ:', data);
+          console.log('✅ โหลดข้อมูลนิทรรศการจาก SQLite สำเร็จ:', data);
           setCardsData(data.filter((item) => item.id !== 12 && item.id !== 14));
         }
       })
       .catch((err) => {
-        console.warn('⚠️ ไม่สามารถเชื่อมต่อ Backend SQLite ได้ (จะใช้ข้อมูลสำรองในเว็บแทน):', err.message);
+        console.warn('⚠️ ไม่สามารถเชื่อมต่อ API นิทรรศการได้ (ใช้ fallback ในเว็บแทน):', err.message);
+      });
+
+    // 2. ดึงข้อมูลร้านค้า (Stalls) จาก SQLite
+    fetch(`${apiBase}/stalls`)
+      .then((res) => {
+        if (!res.ok) throw new Error('Network response was not ok');
+        return res.json();
+      })
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          console.log('✅ โหลดข้อมูลร้านค้าจาก SQLite สำเร็จ:', data.length, 'ร้าน');
+          // แปลงฟิลด์จาก stalls table ให้เข้ากับ format ที่หน้าเว็บหลักใช้งาน
+          const mapped = data.map((s) => ({
+            id: s.id,
+            image: s.image || '/shops/student-01.jpg',
+            tag_th: `${s.zone || 'โซนร้านค้า'} · ${s.category || 'สินค้า'}`,
+            tag_en: `${s.zone || 'Stall Zone'} · ${s.category || 'Goods'}`,
+            name_th: s.name,
+            name_en: s.name,
+            desc_th: s.description || (s.contact ? `ติดต่อ: ${s.contact}` : ''),
+            desc_en: s.description || (s.contact ? `Contact: ${s.contact}` : ''),
+            contact: s.contact,
+            zone: s.zone,
+            category: s.category
+          }));
+          setStudentShops(mapped);
+        }
+      })
+      .catch((err) => {
+        console.warn('⚠️ ไม่สามารถเชื่อมต่อ API ร้านค้าได้ (ใช้ fallback ในเว็บแทน):', err.message);
       });
   }, []);
   // โหมดทดสอบ: แสดงปุ่มสลับ PC / Mobile เมื่อรันใน Dev Server (localhost:5173) หรือเปิดด้วย ?preview=1
@@ -166,7 +198,7 @@ export default function Home() {
   const q = searchQuery.trim().toLowerCase();
   const searchResults = q
     ? [
-        ...ALL_STUDENT_SHOPS.filter((s) =>
+        ...studentShops.filter((s) =>
           [s.name_th, s.name_en, s.desc_th, s.desc_en, s.tag_th, s.tag_en]
             .filter(Boolean)
             .some((t) => String(t).toLowerCase().includes(q))
@@ -179,7 +211,7 @@ export default function Home() {
             title: lang === 'TH' ? s.name_th : s.name_en,
             sub: lang === 'TH' ? s.desc_th : s.desc_en,
             onSelect: () => {
-              const idx = ALL_STUDENT_SHOPS.findIndex((x) => x.id === s.id);
+              const idx = studentShops.findIndex((x) => x.id === s.id);
               setSearchOpen(false);
               setSearchQuery('');
               setActiveTab('shop');
@@ -1084,13 +1116,13 @@ export default function Home() {
                     </h2>
                     <p className="text-xs sm:text-sm text-gray-500 mt-1 leading-relaxed">
                       {lang === 'TH'
-                        ? `รวมร้านค้าผู้ประกอบการหน้าใหม่วัยใส ${ALL_STUDENT_SHOPS.length} ร้าน · แตะที่ภาพเพื่อขยายดูเมนูและราคา`
-                        : `${ALL_STUDENT_SHOPS.length} student shops · Tap any poster to zoom in`}
+                        ? `รวมร้านค้าผู้ประกอบการหน้าใหม่วัยใส ${studentShops.length} ร้าน · แตะที่ภาพเพื่อขยายดูเมนูและราคา`
+                        : `${studentShops.length} student shops · Tap any poster to zoom in`}
                     </p>
                   </div>
                 </div>
 
-                {/* แกลเลอรีโปสเตอร์ร้านค้านิสิตทั้งหมด 31 ร้าน */}
+                {/* แกลเลอรีโปสเตอร์ร้านค้านิสิตทั้งหมด */}
                 <div
                   className={
                     viewMode === 'desktop'
@@ -1098,7 +1130,7 @@ export default function Home() {
                       : 'grid grid-cols-2 gap-3'
                   }
                 >
-                  {ALL_STUDENT_SHOPS.map((shop, idx) => (
+                  {studentShops.map((shop, idx) => (
                     <div
                       key={shop.id}
                       onClick={() => setSelectedShopIdx(idx)}
@@ -1591,7 +1623,7 @@ export default function Home() {
         </main>
 
         {/* Modal Lightbox ดูโปสเตอร์ร้านค้านิสิตแบบเต็มจอ */}
-        {selectedShopIdx !== null && ALL_STUDENT_SHOPS[selectedShopIdx] && (
+        {selectedShopIdx !== null && studentShops[selectedShopIdx] && (
           <div
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
             onClick={() => setSelectedShopIdx(null)}
@@ -1604,11 +1636,11 @@ export default function Home() {
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-bold text-[#154c2e] truncate">
                     {lang === 'TH'
-                      ? ALL_STUDENT_SHOPS[selectedShopIdx].name_th
-                      : ALL_STUDENT_SHOPS[selectedShopIdx].name_en}
+                      ? studentShops[selectedShopIdx].name_th
+                      : studentShops[selectedShopIdx].name_en}
                   </div>
                   <div className="text-[11px] text-gray-500">
-                    {selectedShopIdx + 1} / {ALL_STUDENT_SHOPS.length}
+                    {selectedShopIdx + 1} / {studentShops.length}
                   </div>
                 </div>
                 <button
@@ -1620,21 +1652,21 @@ export default function Home() {
               </div>
               <div className="flex-1 overflow-auto bg-gray-50 p-2 sm:p-3 flex items-center justify-center">
                 <img
-                  src={assetUrl(ALL_STUDENT_SHOPS[selectedShopIdx].image)}
-                  alt={ALL_STUDENT_SHOPS[selectedShopIdx].name_th}
+                  src={assetUrl(studentShops[selectedShopIdx].image)}
+                  alt={studentShops[selectedShopIdx].name_th}
                   className="w-full h-auto max-h-[60vh] object-contain rounded-xl"
                 />
               </div>
               <div className="px-4 py-2.5 bg-emerald-50/70 border-t border-emerald-100 space-y-0.5">
                 <div className="text-[11px] font-bold text-emerald-800">
                   {lang === 'TH'
-                    ? ALL_STUDENT_SHOPS[selectedShopIdx].tag_th
-                    : ALL_STUDENT_SHOPS[selectedShopIdx].tag_en}
+                    ? studentShops[selectedShopIdx].tag_th
+                    : studentShops[selectedShopIdx].tag_en}
                 </div>
                 <p className="text-xs text-gray-700 leading-relaxed">
                   {lang === 'TH'
-                    ? ALL_STUDENT_SHOPS[selectedShopIdx].desc_th
-                    : ALL_STUDENT_SHOPS[selectedShopIdx].desc_en}
+                    ? studentShops[selectedShopIdx].desc_th
+                    : studentShops[selectedShopIdx].desc_en}
                 </p>
               </div>
             </div>

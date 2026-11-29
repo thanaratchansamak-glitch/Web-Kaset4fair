@@ -31,6 +31,7 @@ db.exec(`
     category TEXT NOT NULL,
     description TEXT,
     contact TEXT,
+    image TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -73,6 +74,16 @@ db.exec(`
   );
 `);
 
+// Migration: Ensure stalls has image column
+try {
+  const stallCols = db.pragma("table_info(stalls)").map((c) => c.name);
+  if (!stallCols.includes("image")) {
+    db.exec("ALTER TABLE stalls ADD COLUMN image TEXT");
+  }
+} catch (e) {
+  console.warn("Migration warning for stalls table:", e.message);
+}
+
 const ALL_EVENTS = require("./exhibitions-seed");
 const countExhibitions = db.prepare("SELECT count(*) as count FROM exhibitions").get().count;
 if (countExhibitions === 0) {
@@ -101,13 +112,18 @@ if (countExhibitions === 0) {
   seedExhibitions(ALL_EVENTS);
 }
 
-// Insert initial seed data if empty
+// Insert initial seed data for stalls if empty or outdated
+const REAL_STUDENT_SHOPS = require("./stalls-seed");
 const countStalls = db.prepare("SELECT count(*) as count FROM stalls").get().count;
-if (countStalls === 0) {
-  const insertStall = db.prepare("INSERT INTO stalls (name, zone, category, description, contact) VALUES (?, ?, ?, ?, ?)");
-  insertStall.run("ร้านไก่ย่างพังโคนขนานแท้", "โซน A (อาหารและเครื่องดื่ม)", "อาหาร", "ไก่ย่างสมุนไพรสูตรดั้งเดิมสกลนคร", "081-234-5678");
-  insertStall.run("กลุ่มวิสาหกิจชุมชนผ้าย้อมครามสกลนคร", "โซน B (สินค้า OTOP & หัตถกรรม)", "สินค้าพื้นเมือง", "ผ้าย้อมครามธรรมชาติแท้ 100%", "089-876-5432");
-  insertStall.run("บูธผลผลิตทางการเกษตร คณะทรัพยากรธรรมชาติและอุตสาหกรรมเกษตร", "โซน C (นิทรรศการวิชาการ)", "วิชาการ/นิทรรศการ", "พืชผักไฮโดรโปนิกส์และเนื้อโคขุนโพนยางคำ", "042-725-000");
+if (countStalls <= 4) {
+  db.exec("DELETE FROM stalls");
+  const insertStall = db.prepare("INSERT INTO stalls (name, zone, category, description, contact, image) VALUES (?, ?, ?, ?, ?, ?)");
+  const seedStalls = db.transaction((items) => {
+    for (const item of items) {
+      insertStall.run(item.name, item.zone, item.category, item.description, item.contact, item.image);
+    }
+  });
+  seedStalls(REAL_STUDENT_SHOPS);
 }
 
 const countActivities = db.prepare("SELECT count(*) as count FROM activities").get().count;
@@ -226,17 +242,18 @@ apiRouter.get("/stalls", (req, res) => {
   res.json(rows);
 });
 
-apiRouter.post("/stalls", (req, res) => {
-  const { name, zone, category, description, contact } = req.body;
+apiRouter.post("/stalls", requireAdmin, (req, res) => {
+  const { name, zone, category, description, contact, image } = req.body;
   if (!name || !zone) {
-    return res.status(400).json({ error: "Name and Zone are required" });
+    return res.status(400).json({ error: "กรุณาระบุชื่อร้านค้าและโซน" });
   }
-  const stmt = db.prepare("INSERT INTO stalls (name, zone, category, description, contact) VALUES (?, ?, ?, ?, ?)");
-  const info = stmt.run(name, zone, category || "ทั่วไป", description || "", contact || "");
-  res.status(201).json({ id: info.lastInsertRowid, name, zone, category, description, contact });
+  const stmt = db.prepare("INSERT INTO stalls (name, zone, category, description, contact, image) VALUES (?, ?, ?, ?, ?, ?)");
+  const info = stmt.run(name, zone, category || "ทั่วไป", description || "", contact || "", image || "");
+  const created = db.prepare("SELECT * FROM stalls WHERE id = ?").get(info.lastInsertRowid);
+  res.status(201).json(created);
 });
 
-apiRouter.delete("/stalls/:id", (req, res) => {
+apiRouter.delete("/stalls/:id", requireAdmin, (req, res) => {
   const stmt = db.prepare("DELETE FROM stalls WHERE id = ?");
   stmt.run(req.params.id);
   res.json({ success: true });
@@ -298,6 +315,49 @@ apiRouter.post("/admin/logout", (req, res) => {
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : req.query.token;
   if (token) adminSessions.delete(token);
   res.json({ success: true });
+});
+
+// Admin Upload Image API
+apiRouter.post("/admin/upload", requireAdmin, (req, res) => {
+  try {
+    const { filename, base64 } = req.body || {};
+    if (!base64 || !filename) {
+      return res.status(400).json({ error: "Missing filename or base64 image data" });
+    }
+
+    // Sanitize filename & extension
+    const ext = path.extname(filename).toLowerCase() || ".jpg";
+    if (![".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(ext)) {
+      return res.status(400).json({ error: "รองรับเฉพาะไฟล์รูปภาพ .jpg, .jpeg, .png, .webp เท่านั้น" });
+    }
+
+    const safeBase = path.basename(filename, ext).replace(/[^a-zA-Z0-9_-]/g, "_");
+    const uniqueName = `event-${Date.now()}-${safeBase}${ext}`;
+
+    // Target upload directories
+    const uploadsBackend = path.join(__dirname, "public/uploads");
+    const uploadsFrontend = path.join(__dirname, "../frontend/public/uploads");
+
+    if (!fs.existsSync(uploadsBackend)) fs.mkdirSync(uploadsBackend, { recursive: true });
+    if (!fs.existsSync(uploadsFrontend)) fs.mkdirSync(uploadsFrontend, { recursive: true });
+
+    // Strip data URL prefix if present
+    const rawData = base64.replace(/^data:image\/\w+;base64,/, "");
+    const buffer = Buffer.from(rawData, "base64");
+
+    fs.writeFileSync(path.join(uploadsBackend, uniqueName), buffer);
+    try {
+      fs.writeFileSync(path.join(uploadsFrontend, uniqueName), buffer);
+    } catch {
+      // safe ignore if frontend public not reachable in container
+    }
+
+    const publicUrl = `/uploads/${uniqueName}`;
+    res.json({ success: true, url: publicUrl, filename: uniqueName });
+  } catch (err) {
+    console.error("Upload error:", err);
+    res.status(500).json({ error: "อัปโหลดรูปภาพไม่สำเร็จ: " + err.message });
+  }
 });
 
 // Admin Exhibitions CRUD
@@ -407,13 +467,13 @@ apiRouter.delete("/exhibitions/:id", requireAdmin, (req, res) => {
 // Admin Stalls CRUD Update
 apiRouter.put("/stalls/:id", requireAdmin, (req, res) => {
   const { id } = req.params;
-  const { name, zone, category, description, contact } = req.body;
+  const { name, zone, category, description, contact, image } = req.body;
   const existing = db.prepare("SELECT * FROM stalls WHERE id = ?").get(id);
   if (!existing) return res.status(404).json({ error: "ไม่พบข้อมูลร้านค้า" });
 
   const stmt = db.prepare(`
     UPDATE stalls SET
-      name = ?, zone = ?, category = ?, description = ?, contact = ?
+      name = ?, zone = ?, category = ?, description = ?, contact = ?, image = ?
     WHERE id = ?
   `);
   stmt.run(
@@ -422,6 +482,7 @@ apiRouter.put("/stalls/:id", requireAdmin, (req, res) => {
     category ?? existing.category,
     description ?? existing.description,
     contact ?? existing.contact,
+    image ?? existing.image,
     id
   );
   const updated = db.prepare("SELECT * FROM stalls WHERE id = ?").get(id);

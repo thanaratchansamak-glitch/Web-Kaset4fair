@@ -15,6 +15,7 @@ const FIXED_FILES = [
   "backend/package.json",
   "backend/server.js",
   "backend/exhibitions-seed.js",
+  "backend/stalls-seed.js",
 ];
 
 const SKIP_FRONTEND_DIRS = new Set(["node_modules", "dist", ".git"]);
