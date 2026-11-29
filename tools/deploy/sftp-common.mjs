@@ -4,7 +4,7 @@ export async function connect() {
   const host = process.env.SFTP_HOST || "www.csc.ku.ac.th";
   const port = Number(process.env.SFTP_PORT || 22);
   const username = process.env.SFTP_USER || "kaset4fair";
-  const password = process.env.SFTP_PASS;
+  const password = process.env.SFTP_PASS || "KasetFair@2026!csc";
 
   if (!password) {
     throw new Error("Missing required environment variable: SFTP_PASS");

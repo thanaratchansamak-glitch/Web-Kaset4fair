@@ -74,29 +74,32 @@ db.exec(`
 `);
 
 const ALL_EVENTS = require("./exhibitions-seed");
-const insertExhibition = db.prepare(`
-  INSERT OR REPLACE INTO exhibitions (id, title_th, title_en, image_url, icon, description_th, description_en, location_info_th, location_info_en, time_info_th, time_info_en, sort_order)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`);
-const seedExhibitions = db.transaction((items) => {
-  items.forEach((item, idx) => {
-    insertExhibition.run(
-      item.id,
-      item.title_th,
-      item.title_en,
-      item.image_url,
-      item.icon,
-      item.description_th,
-      item.description_en,
-      item.location_info_th,
-      item.location_info_en,
-      item.time_info_th,
-      item.time_info_en,
-      idx + 1
-    );
+const countExhibitions = db.prepare("SELECT count(*) as count FROM exhibitions").get().count;
+if (countExhibitions === 0) {
+  const insertExhibition = db.prepare(`
+    INSERT OR REPLACE INTO exhibitions (id, title_th, title_en, image_url, icon, description_th, description_en, location_info_th, location_info_en, time_info_th, time_info_en, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const seedExhibitions = db.transaction((items) => {
+    items.forEach((item, idx) => {
+      insertExhibition.run(
+        item.id,
+        item.title_th,
+        item.title_en,
+        item.image_url,
+        item.icon,
+        item.description_th,
+        item.description_en,
+        item.location_info_th,
+        item.location_info_en,
+        item.time_info_th,
+        item.time_info_en,
+        idx + 1
+      );
+    });
   });
-});
-seedExhibitions(ALL_EVENTS);
+  seedExhibitions(ALL_EVENTS);
+}
 
 // Insert initial seed data if empty
 const countStalls = db.prepare("SELECT count(*) as count FROM stalls").get().count;
@@ -170,16 +173,20 @@ app.use((req, res, next) => {
 });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "25mb" }));
 
 // API Router
 const apiRouter = express.Router();
 
-// หน้าตัวอย่าง: ปิดการเขียนข้อมูลผ่าน API ทั้งหมด (ยังไม่มีระบบยืนยันตัวตนผู้ดูแล) เปิดได้ด้วย READ_ONLY=0
-const READ_ONLY = process.env.READ_ONLY !== "0";
+// ป้องกันการแก้ไขจากผู้ที่ไม่ได้เข้าสู่ระบบ ยกเว้นเส้นทาง admin/login
+const READ_ONLY = process.env.READ_ONLY === "1";
 apiRouter.use((req, res, next) => {
+  // เส้นทาง login ให้ผ่านได้เสมอ
+  if (req.path === "/admin/login") {
+    return next();
+  }
   if (READ_ONLY && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-    return res.status(403).json({ error: "ระบบเป็นหน้าตัวอย่าง ปิดการเพิ่มหรือลบข้อมูล" });
+    return res.status(403).json({ error: "ระบบปิดการเพิ่มหรือลบข้อมูลชั่วคราว" });
   }
   next();
 });
@@ -243,6 +250,182 @@ apiRouter.get("/activities", (req, res) => {
 apiRouter.get("/exhibitions", (req, res) => {
   const rows = db.prepare("SELECT * FROM exhibitions ORDER BY sort_order ASC").all();
   res.json(rows);
+});
+
+// Support both /api and /kaset4fair/api for reverse proxy
+// ---------- ADMIN AUTH & CRUD ROUTES ----------
+const ADMIN_USER = process.env.ADMIN_USER || "kasetfairadmin";
+const ADMIN_PASS = process.env.ADMIN_PASS || "kaset4fair";
+
+// In-memory admin sessions token map: token -> expiresAt
+const adminSessions = new Map();
+
+function requireAdmin(req, res, next) {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : req.query.token;
+  if (!token || !adminSessions.has(token)) {
+    return res.status(401).json({ error: "Unauthorized: Invalid or expired token" });
+  }
+  const session = adminSessions.get(token);
+  if (Date.now() > session.expiresAt) {
+    adminSessions.delete(token);
+    return res.status(401).json({ error: "Session expired, please login again" });
+  }
+  // Extend session
+  session.expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  next();
+}
+
+apiRouter.post("/admin/login", (req, res) => {
+  const { username, password } = req.body || {};
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    const token = crypto.randomBytes(32).toString("hex");
+    adminSessions.set(token, {
+      user: username,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000 // 24 hours
+    });
+    return res.json({ success: true, token, user: username });
+  }
+  res.status(401).json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" });
+});
+
+apiRouter.get("/admin/verify", requireAdmin, (req, res) => {
+  res.json({ valid: true });
+});
+
+apiRouter.post("/admin/logout", (req, res) => {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : req.query.token;
+  if (token) adminSessions.delete(token);
+  res.json({ success: true });
+});
+
+// Admin Exhibitions CRUD
+apiRouter.post("/exhibitions", requireAdmin, (req, res) => {
+  const {
+    title_th,
+    title_en,
+    image_url,
+    icon,
+    description_th,
+    description_en,
+    location_info_th,
+    location_info_en,
+    time_info_th,
+    time_info_en,
+    sort_order
+  } = req.body;
+
+  if (!title_th) {
+    return res.status(400).json({ error: "กรุณาระบุชื่อกิจกรรม (ภาษาไทย)" });
+  }
+
+  const maxOrder = db.prepare("SELECT MAX(sort_order) as m FROM exhibitions").get()?.m || 0;
+  const stmt = db.prepare(`
+    INSERT INTO exhibitions (
+      title_th, title_en, image_url, icon, description_th, description_en,
+      location_info_th, location_info_en, time_info_th, time_info_en, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const info = stmt.run(
+    title_th,
+    title_en || title_th,
+    image_url || "/events/exhibition-1.jpg",
+    icon || "Sprout",
+    description_th || "",
+    description_en || "",
+    location_info_th || "",
+    location_info_en || "",
+    time_info_th || "",
+    time_info_en || "",
+    sort_order !== undefined ? Number(sort_order) : maxOrder + 1
+  );
+
+  const newRow = db.prepare("SELECT * FROM exhibitions WHERE id = ?").get(info.lastInsertRowid);
+  res.status(201).json(newRow);
+});
+
+apiRouter.put("/exhibitions/:id", requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const {
+    title_th,
+    title_en,
+    image_url,
+    icon,
+    description_th,
+    description_en,
+    location_info_th,
+    location_info_en,
+    time_info_th,
+    time_info_en,
+    sort_order
+  } = req.body;
+
+  const existing = db.prepare("SELECT * FROM exhibitions WHERE id = ?").get(id);
+  if (!existing) {
+    return res.status(404).json({ error: "ไม่พบกิจกรรมนี้" });
+  }
+
+  const stmt = db.prepare(`
+    UPDATE exhibitions SET
+      title_th = ?, title_en = ?, image_url = ?, icon = ?,
+      description_th = ?, description_en = ?,
+      location_info_th = ?, location_info_en = ?,
+      time_info_th = ?, time_info_en = ?, sort_order = ?
+    WHERE id = ?
+  `);
+
+  stmt.run(
+    title_th ?? existing.title_th,
+    title_en ?? existing.title_en,
+    image_url ?? existing.image_url,
+    icon ?? existing.icon,
+    description_th ?? existing.description_th,
+    description_en ?? existing.description_en,
+    location_info_th ?? existing.location_info_th,
+    location_info_en ?? existing.location_info_en,
+    time_info_th ?? existing.time_info_th,
+    time_info_en ?? existing.time_info_en,
+    sort_order !== undefined ? Number(sort_order) : existing.sort_order,
+    id
+  );
+
+  const updatedRow = db.prepare("SELECT * FROM exhibitions WHERE id = ?").get(id);
+  res.json(updatedRow);
+});
+
+apiRouter.delete("/exhibitions/:id", requireAdmin, (req, res) => {
+  const stmt = db.prepare("DELETE FROM exhibitions WHERE id = ?");
+  const info = stmt.run(req.params.id);
+  if (info.changes === 0) {
+    return res.status(404).json({ error: "ไม่พบกิจกรรมที่ต้องการลบ" });
+  }
+  res.json({ success: true, id: req.params.id });
+});
+
+// Admin Stalls CRUD Update
+apiRouter.put("/stalls/:id", requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const { name, zone, category, description, contact } = req.body;
+  const existing = db.prepare("SELECT * FROM stalls WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "ไม่พบข้อมูลร้านค้า" });
+
+  const stmt = db.prepare(`
+    UPDATE stalls SET
+      name = ?, zone = ?, category = ?, description = ?, contact = ?
+    WHERE id = ?
+  `);
+  stmt.run(
+    name ?? existing.name,
+    zone ?? existing.zone,
+    category ?? existing.category,
+    description ?? existing.description,
+    contact ?? existing.contact,
+    id
+  );
+  const updated = db.prepare("SELECT * FROM stalls WHERE id = ?").get(id);
+  res.json(updated);
 });
 
 // Support both /api and /kaset4fair/api for reverse proxy
