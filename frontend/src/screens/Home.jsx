@@ -122,6 +122,28 @@ export default function Home() {
       .catch((err) => {
         console.warn('⚠️ ไม่สามารถเชื่อมต่อ API หน้าเว็บได้ (ใช้ fallback แทน):', err.message);
       });
+
+    // 4. ส่งข้อมูลขนาดและสัดส่วนหน้าจอจริง (Screen Resolution & Aspect Ratio) ไปบันทึกสถิติอุปกรณ์ที่แม่นยำ 100%
+    try {
+      const screenW = window.screen?.width || window.innerWidth || 0;
+      const screenH = window.screen?.height || window.innerHeight || 0;
+      const viewportW = window.innerWidth || 0;
+      const viewportH = window.innerHeight || 0;
+      const touchPoints = navigator.maxTouchPoints || 0;
+
+      fetch(`${apiBase}/track-visit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          screenW,
+          screenH,
+          viewportW,
+          viewportH,
+          touchPoints,
+          countPageview: Boolean(import.meta.env.DEV)
+        })
+      }).catch(() => {});
+    } catch {}
   }, []);
   // โหมดทดสอบ: แสดงปุ่มสลับ PC / Mobile เมื่อรันใน Dev Server (localhost:5173) หรือเปิดด้วย ?preview=1
   const isTestMode =

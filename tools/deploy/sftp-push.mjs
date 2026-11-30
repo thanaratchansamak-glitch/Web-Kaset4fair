@@ -14,6 +14,7 @@ const FIXED_FILES = [
   "docker-compose.yml",
   "backend/package.json",
   "backend/server.js",
+  "backend/db.js",
   "backend/exhibitions-seed.js",
   "backend/stalls-seed.js",
   "backend/pages-seed.js",

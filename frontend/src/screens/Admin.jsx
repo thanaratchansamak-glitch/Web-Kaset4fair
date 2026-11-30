@@ -130,7 +130,7 @@ export default function Admin() {
       fetch(`${API_BASE}/admin/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
-      }).catch(() => {});
+      }).catch(() => { });
     }
     localStorage.removeItem('kaset_admin_token');
     setToken('');
@@ -166,7 +166,7 @@ export default function Admin() {
         const data = await res.json();
         setVisitorDetails(data);
       }
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
@@ -746,8 +746,9 @@ export default function Admin() {
           <div style={{ background: '#22c55e', padding: '6px', borderRadius: '8px', display: 'flex' }}>
             <LayoutGrid size={20} color="#fff" />
           </div>
+
           <div>
-            <h1 style={{ fontSize: '17px', fontWeight: '700', margin: 0 }}>ระบบจัดการหลังบ้าน (Admin CRUD)</h1>
+            <h1 style={{ fontSize: '17px', fontWeight: '700', margin: 0 }}>ระบบจัดการหลังบ้าน (Admin)</h1>
             <p style={{ fontSize: '11px', color: '#bbf7d0', margin: 0 }}>เกษตรแฟร์ นนทรีอีสาน ครั้งที่ 20</p>
           </div>
         </div>
@@ -1130,7 +1131,7 @@ export default function Admin() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <PanelTop size={20} color="#15803d" /> จัดการแถบเมนู & หน้าเว็บทั้งหมด (คอมพิวเตอร์ + มือถือ 3 ขีด)
+                  <PanelTop size={20} color="#15803d" /> จัดการแถบเมนู & หน้าเว็บทั้งหมด
                 </h2>
                 <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0' }}>
                   แก้ไขชื่อเมนู เปลี่ยนไอคอนในมือถือ จัดเรียงลำดับ ซ่อน/แสดง หรือกดเพิ่มหน้าต่างใหม่ได้ทันที
@@ -1800,47 +1801,154 @@ export default function Admin() {
                   </div>
                 </div>
 
-                {/* 2. สัดส่วนอุปกรณ์ที่ใช้เข้าชม (Device Share) */}
-                <div style={{ background: '#fff', padding: '22px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                  <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#1e293b', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Smartphone size={18} color="#15803d" /> สัดส่วนอุปกรณ์ของผู้เข้าชมเว็บไซต์ (Device Breakdown)
-                  </h3>
-                  {(() => {
-                    const mob = stats.visitors?.devices?.mobile || 0;
-                    const desk = stats.visitors?.devices?.desktop || 0;
-                    const tab = stats.visitors?.devices?.tablet || 0;
-                    const sum = Math.max(mob + desk + tab, 1);
-                    const mobPct = Math.round((mob / sum) * 100);
-                    const deskPct = Math.round((desk / sum) * 100);
-                    const tabPct = 100 - mobPct - deskPct;
-                    return (
-                      <div>
-                        {/* Progress Bar */}
-                        <div style={{ height: '14px', background: '#f1f5f9', borderRadius: '999px', overflow: 'hidden', display: 'flex', marginBottom: '16px' }}>
-                          <div style={{ width: `${mobPct}%`, background: '#16a34a' }} title={`มือถือ ${mobPct}%`} />
-                          <div style={{ width: `${deskPct}%`, background: '#0284c7' }} title={`คอมพิวเตอร์ ${deskPct}%`} />
-                          <div style={{ width: `${tabPct}%`, background: '#f59e0b' }} title={`แท็บเล็ต ${tabPct}%`} />
+                {/* 2. สัดส่วนอุปกรณ์และขนาดหน้าจอจริง (Device & Aspect Ratio Breakdown) */}
+                <div style={{ background: '#fff', padding: '22px', borderRadius: '14px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#1e293b', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Monitor size={18} color="#15803d" /> สัดส่วนอุปกรณ์และสัดส่วนหน้าจอของผู้เข้าชมจริง (Real Screen & Aspect Ratio)
+                    </h3>
+                    <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 14px 0' }}>
+                      คำนวณจากความละเอียดหน้าจอจริง (Screen Resolution) + สัดส่วนภาพ (เช่น 16:9, 9:16, 4:3) + ระบบสัมผัส (Touch Points)
+                    </p>
+                    {(() => {
+                      const mob = stats.visitors?.devices?.mobile || 0;
+                      const desk = stats.visitors?.devices?.desktop || 0;
+                      const tab = stats.visitors?.devices?.tablet || 0;
+                      const totalDev = mob + desk + tab;
+                      const sum = Math.max(totalDev, 1);
+                      const mobPct = totalDev ? Math.round((mob / sum) * 100) : 0;
+                      const deskPct = totalDev ? Math.round((desk / sum) * 100) : 0;
+                      const tabPct = totalDev ? Math.max(0, 100 - mobPct - deskPct) : 0;
+                      return (
+                        <div>
+                          {/* Progress Bar */}
+                          <div style={{ height: '16px', background: '#f1f5f9', borderRadius: '999px', overflow: 'hidden', display: 'flex', marginBottom: '16px' }}>
+                            <div style={{ width: `${deskPct}%`, background: '#0284c7', transition: 'width 0.4s' }} title={`คอมพิวเตอร์ ${deskPct}%`} />
+                            <div style={{ width: `${mobPct}%`, background: '#16a34a', transition: 'width 0.4s' }} title={`มือถือ ${mobPct}%`} />
+                            <div style={{ width: `${tabPct}%`, background: '#f59e0b', transition: 'width 0.4s' }} title={`แท็บเล็ต/iPad ${tabPct}%`} />
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#0284c7' }} />
+                              <span style={{ fontSize: '13px', color: '#334155' }}>คอมพิวเตอร์ / โน้ตบุ๊ก (16:9, 16:10): <strong>{desk} คน ({deskPct}%)</strong></span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#16a34a' }} />
+                              <span style={{ fontSize: '13px', color: '#334155' }}>โทรศัพท์มือถือ (9:16, 9:20): <strong>{mob} คน ({mobPct}%)</strong></span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#f59e0b' }} />
+                              <span style={{ fontSize: '13px', color: '#334155' }}>แท็บเล็ต / iPad (4:3, 3:4): <strong>{tab} คน ({tabPct}%)</strong></span>
+                            </div>
+                          </div>
                         </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#16a34a' }} />
-                            <span style={{ fontSize: '13px', color: '#334155' }}>โทรศัพท์มือถือ (Mobile): <strong>{mob} คน ({mobPct}%)</strong></span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#0284c7' }} />
-                            <span style={{ fontSize: '13px', color: '#334155' }}>คอมพิวเตอร์ (Desktop): <strong>{desk} คน ({deskPct}%)</strong></span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#f59e0b' }} />
-                            <span style={{ fontSize: '13px', color: '#334155' }}>แท็บเล็ต/ไอแพด (Tablet): <strong>{tab} คน ({tabPct}%)</strong></span>
-                          </div>
-                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* แสดงรายการขนาดหน้าจอและสัดส่วนที่ตรวจพบจริง */}
+                  {(stats.visitors?.screens && stats.visitors.screens.length > 0) && (
+                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#334155', marginBottom: '10px' }}>
+                        📐 สัดส่วนหน้าจอและความละเอียดที่ตรวจพบจริง:
                       </div>
-                    );
-                  })()}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
+                        {stats.visitors.screens.map((sc, i) => {
+                          const badgeBg = sc.device === 'desktop' ? '#e0f2fe' : sc.device === 'tablet' ? '#fef3c7' : '#dcfce7';
+                          const badgeColor = sc.device === 'desktop' ? '#0369a1' : sc.device === 'tablet' ? '#b45309' : '#15803d';
+                          const devName = sc.device === 'desktop' ? 'PC' : sc.device === 'tablet' ? 'iPad/Tablet' : 'Mobile';
+                          return (
+                            <div key={i} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {sc.aspect_ratio}
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                  ขนาดจอ: <strong>{sc.screen_res || '-'}</strong> px
+                                </div>
+                              </div>
+                              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                                <span style={{ background: badgeBg, color: badgeColor, fontSize: '10.5px', fontWeight: '700', padding: '2px 7px', borderRadius: '999px', display: 'inline-block' }}>
+                                  {devName}
+                                </span>
+                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#334155', marginTop: '3px' }}>
+                                  {sc.count} คน
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* 3. ตารางประวัติสถิติย้อนหลังรายวัน (Daily Traffic History) */}
+                {/* 3. รายการผู้เข้าชมล่าสุดแบบเรียลไทม์ (ตรวจสัดส่วนจอรายคน) */}
+                {visitorDetails?.recent_sessions && visitorDetails.recent_sessions.length > 0 && (
+                  <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                    <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
+                        🔍 รายการอุปกรณ์ที่เข้ามาใช้งานล่าสุด (Live Device Inspector)
+                      </h3>
+                      <span style={{ fontSize: '12px', color: '#64748b' }}>
+                        ไม่เก็บ IP ผู้ใช้ · วิเคราะห์จากขนาดและสัดส่วนจอจริง
+                      </span>
+                    </div>
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+                            <th style={{ padding: '10px 16px' }}>เวลาล่าสุด</th>
+                            <th style={{ padding: '10px 16px' }}>รหัสเซสชัน</th>
+                            <th style={{ padding: '10px 16px' }}>อุปกรณ์ที่คาดการณ์</th>
+                            <th style={{ padding: '10px 16px' }}>สัดส่วนหน้าจอ (Aspect Ratio)</th>
+                            <th style={{ padding: '10px 16px' }}>ความละเอียดจอ</th>
+                            <th style={{ padding: '10px 16px', textAlign: 'right' }}>เปิดดู (หน้า)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visitorDetails.recent_sessions.map((s, idx) => {
+                            const isDesk = s.device === 'desktop';
+                            const isTab = s.device === 'tablet';
+                            return (
+                              <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <td style={{ padding: '10px 16px', color: '#475569', fontSize: '12px' }}>
+                                  {s.seen_at || s.day}
+                                </td>
+                                <td style={{ padding: '10px 16px', fontFamily: 'monospace', color: '#64748b', fontSize: '12px' }}>
+                                  #{s.session_tag}
+                                </td>
+                                <td style={{ padding: '10px 16px' }}>
+                                  <span style={{
+                                    background: isDesk ? '#e0f2fe' : isTab ? '#fef3c7' : '#dcfce7',
+                                    color: isDesk ? '#0369a1' : isTab ? '#b45309' : '#15803d',
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    fontSize: '11.5px',
+                                    fontWeight: '700'
+                                  }}>
+                                    {isDesk ? '💻 คอมพิวเตอร์ (PC)' : isTab ? '📱 แท็บเล็ต / iPad' : '📱 มือถือ (Mobile)'}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '10px 16px', fontWeight: '600', color: '#0f172a' }}>
+                                  {s.aspect_ratio || 'รอรับค่าหน้าจอ...'}
+                                </td>
+                                <td style={{ padding: '10px 16px', color: '#475569' }}>
+                                  {s.screen_res ? `${s.screen_res} px` : '—'}
+                                </td>
+                                <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: '700', color: '#15803d' }}>
+                                  {s.pageviews} ครั้ง
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. ตารางประวัติสถิติย้อนหลังรายวัน (Daily Traffic History) */}
                 <div style={{ background: '#fff', borderRadius: '14px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
                   <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
@@ -1850,46 +1958,55 @@ export default function Admin() {
                       อิงตามเวลาจริงประเทศไทย (GMT+7)
                     </span>
                   </div>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
-                        <th style={{ padding: '12px 18px' }}>วันที่ (Date)</th>
-                        <th style={{ padding: '12px 18px', textAlign: 'right' }}>ผู้เข้าชมไม่ซ้ำ (Unique)</th>
-                        <th style={{ padding: '12px 18px', textAlign: 'right' }}>ยอดเปิดดูหน้า (Pageviews)</th>
-                        <th style={{ padding: '12px 18px', textAlign: 'right' }}>ผู้ใช้มือถือ</th>
-                        <th style={{ padding: '12px 18px', textAlign: 'right' }}>ผู้ใช้คอมพิวเตอร์</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(visitorDetails?.recent_table || visitorDetails?.daily || []).length === 0 ? (
-                        <tr>
-                          <td colSpan={5} style={{ padding: '30px', textAlign: 'center', color: '#94a3b8' }}>
-                            ยังไม่มีข้อมูลการเข้าชมย้อนหลัง
-                          </td>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+                          <th style={{ padding: '12px 18px' }}>วันที่ (Date)</th>
+                          <th style={{ padding: '12px 18px', textAlign: 'right' }}>ผู้เข้าชมไม่ซ้ำ (Unique)</th>
+                          <th style={{ padding: '12px 18px', textAlign: 'right' }}>ยอดเปิดดูหน้า (Pageviews)</th>
+                          <th style={{ padding: '12px 18px', textAlign: 'right' }}>💻 คอมพิวเตอร์</th>
+                          <th style={{ padding: '12px 18px', textAlign: 'right' }}>📱 มือถือ</th>
+                          <th style={{ padding: '12px 18px', textAlign: 'right' }}>📟 แท็บเล็ต/iPad</th>
                         </tr>
-                      ) : (
-                        (visitorDetails?.recent_table || visitorDetails?.daily || []).map((row) => (
-                          <tr key={row.day} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '12px 18px', fontWeight: '600', color: '#0f172a' }}>
-                              {row.day} {row.day === new Date().toISOString().slice(0, 10) && <span style={{ background: '#dcfce7', color: '#15803d', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', marginLeft: '6px' }}>วันนี้</span>}
-                            </td>
-                            <td style={{ padding: '12px 18px', textAlign: 'right', fontWeight: '700', color: '#15803d' }}>
-                              {(row.unique_visitors ?? row.visitors ?? 0).toLocaleString()} คน
-                            </td>
-                            <td style={{ padding: '12px 18px', textAlign: 'right', color: '#0369a1', fontWeight: '600' }}>
-                              {(row.total_pageviews ?? row.pageviews ?? 0).toLocaleString()} ครั้ง
-                            </td>
-                            <td style={{ padding: '12px 18px', textAlign: 'right', color: '#64748b' }}>
-                              {(row.mobile_users ?? '-')}
-                            </td>
-                            <td style={{ padding: '12px 18px', textAlign: 'right', color: '#64748b' }}>
-                              {(row.desktop_users ?? '-')}
+                      </thead>
+                      <tbody>
+                        {(visitorDetails?.recent_table || visitorDetails?.daily || []).length === 0 ? (
+                          <tr>
+                            <td colSpan={6} style={{ padding: '30px', textAlign: 'center', color: '#94a3b8' }}>
+                              ยังไม่มีข้อมูลการเข้าชมย้อนหลัง
                             </td>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                        ) : (
+                          (visitorDetails?.recent_table || visitorDetails?.daily || []).map((row) => {
+                            const todayBangkok = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+                            return (
+                              <tr key={row.day} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <td style={{ padding: '12px 18px', fontWeight: '600', color: '#0f172a' }}>
+                                  {row.day} {row.day === todayBangkok && <span style={{ background: '#dcfce7', color: '#15803d', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', marginLeft: '6px' }}>วันนี้</span>}
+                                </td>
+                                <td style={{ padding: '12px 18px', textAlign: 'right', fontWeight: '700', color: '#15803d' }}>
+                                  {(row.unique_visitors ?? row.visitors ?? 0).toLocaleString()} คน
+                                </td>
+                                <td style={{ padding: '12px 18px', textAlign: 'right', color: '#0369a1', fontWeight: '600' }}>
+                                  {(row.total_pageviews ?? row.pageviews ?? 0).toLocaleString()} ครั้ง
+                                </td>
+                                <td style={{ padding: '12px 18px', textAlign: 'right', color: '#0284c7', fontWeight: '600' }}>
+                                  {row.desktop_users ?? 0}
+                                </td>
+                                <td style={{ padding: '12px 18px', textAlign: 'right', color: '#16a34a', fontWeight: '600' }}>
+                                  {row.mobile_users ?? 0}
+                                </td>
+                                <td style={{ padding: '12px 18px', textAlign: 'right', color: '#d97706', fontWeight: '600' }}>
+                                  {row.tablet_users ?? 0}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}

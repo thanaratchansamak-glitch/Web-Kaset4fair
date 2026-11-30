@@ -1,14 +1,43 @@
 services:
+  kaset4fair-mysql:
+    image: mysql:8.0
+    container_name: kaset4fair-mysql
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=kaset4fair_root_2026
+      - MYSQL_DATABASE=kaset4fair
+      - MYSQL_USER=kaset4fair
+      - MYSQL_PASSWORD=kaset4fair_db_2026
+      - TZ=Asia/Bangkok
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - /home/kaset4fair/mysql-data:/var/lib/mysql:z
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ukaset4fair", "-pkaset4fair_db_2026"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
   kaset4fair-app:
     build: .
     container_name: kaset4fair-app
     restart: always
+    depends_on:
+      kaset4fair-mysql:
+        condition: service_healthy
     ports:
       - "127.0.0.1:4001:4001"
     environment:
       - PORT=4001
       - NODE_ENV=production
       - DB_PATH=/app/data/kaset4fair.db
+      - MYSQL_HOST=kaset4fair-mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=kaset4fair
+      - MYSQL_PASSWORD=kaset4fair_db_2026
+      - MYSQL_DATABASE=kaset4fair
     # log ของแอปส่งเข้า journald ให้ Alloy ส่งต่อไประบบ monitor .116 (identifier=kasetfair)
     logging:
       driver: journald
